@@ -8,9 +8,15 @@ open FSharp.Compiler.Text
 
 let private checker = lazy (FSharpChecker.Create(keepAssemblyContents = true))
 
-/// The CLI context and the editor context for `source`, checked as a script.
+/// The CLI context and the editor context for `source`, checked as a script. Both share one parse
+/// and check, which is what the editor-equals-CLI test needs; the real CLI's own context building
+/// is covered by the integration tests.
 let forSource (source: string) : CliContext * EditorContext =
-    let file = Path.Combine(Path.GetTempPath(), "fcc-context.fsx")
+    // A virtual script (never written) in a unique directory, so `#load`/`#r` could not resolve
+    // against shared temp files.
+    let file =
+        Path.Combine(Path.GetTempPath(), $"fcc-context-{System.Guid.NewGuid():N}", "Fixture.fsx")
+
     let text = SourceText.ofString source
 
     let options, _ =

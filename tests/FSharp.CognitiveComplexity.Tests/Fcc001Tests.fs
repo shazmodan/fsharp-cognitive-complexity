@@ -63,7 +63,12 @@ let tests =
                     match Analyzers.fcc001ForUnits 15 [ { u with Bodies = [ e ] } ] with
                     | [ m ] ->
                         Expect.equal m.Code "FCC001" "code"
-                        Expect.stringContains m.Message "could not be computed completely" "message"
+
+                        Expect.stringStarts
+                            m.Message
+                            "Incomplete cognitive complexity: 'f' is nested too deeply"
+                            "message"
+
                         Expect.equal m.Range u.NameRange "at the name"
                     | other -> failtestf "%A" other
                 | other -> failtestf "unexpected shape %A" other
@@ -72,4 +77,38 @@ let tests =
             <| fun () ->
                 Expect.isEmpty (Analyzers.fcc001Messages 16 (parse fixtureSource.Value)) "limit 16"
                 Expect.equal (Analyzers.fcc001Messages 13 (parse fixtureSource.Value)).Length 3 "limit 13"
+
+            testCase "a file nested too deeply to find its units gets one FCC001 at its start"
+            <| fun () ->
+                match parse "module M\n\nmodule A =\n    let x = 1\n" with
+                | ParsedInput.ImplFile(ParsedImplFileInput(file, isScript, qn, hashes, [ m ], flags, trivia, ids)) ->
+                    let (SynModuleOrNamespace(longId, isRec, kind, decls, xml, attrs, access, mr, mtr)) =
+                        m
+
+                    match decls with
+                    | [ SynModuleDecl.NestedModule(info, nRec, inner, cont, nr, ntr) ] ->
+                        let mutable deep = inner
+
+                        for _ in 1..200_000 do
+                            // Two declarations per level: List.collect tail-calls into a single-element list.
+                            deep <- SynModuleDecl.NestedModule(info, nRec, deep, cont, nr, ntr) :: inner
+
+                        let root =
+                            SynModuleOrNamespace(longId, isRec, kind, deep, xml, attrs, access, mr, mtr)
+
+                        let input =
+                            ParsedInput.ImplFile(
+                                ParsedImplFileInput(file, isScript, qn, hashes, [ root ], flags, trivia, ids)
+                            )
+
+                        match Analyzers.fcc001Messages 15 input with
+                        | [ msg ] ->
+                            Expect.equal msg.Code "FCC001" "code"
+                            Expect.equal msg.Message Messages.fcc001FileTooDeep "message"
+                            Expect.equal (msg.Range.StartLine, msg.Range.StartColumn) (1, 0) "file start"
+                        | other -> failtestf "%A" other
+
+                        Expect.isEmpty (Analyzers.helloMessages input) "the hello analyzer does not crash either"
+                    | other -> failtestf "unexpected shape %A" other
+                | other -> failtestf "unexpected shape %A" other
         ]

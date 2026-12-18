@@ -205,6 +205,8 @@ type NamedBinding = { Name: string; NameRange: range }
 let rec private declBindings (decls: SynModuleDecl list) =
     decls
     |> List.collect (fun decl ->
+        System.Runtime.CompilerServices.RuntimeHelpers.EnsureSufficientExecutionStack()
+
         match decl with
         | SynModuleDecl.Let(bindings = bindings) ->
             bindings

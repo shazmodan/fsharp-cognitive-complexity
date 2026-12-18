@@ -25,7 +25,7 @@ Status: in review
 
 ## Follow-ups (non-blocking review findings, ideas)
 - Scoring runs on the analyzer host's thread; the stack guards make deep input report an incomplete score instead of overflowing (ADR-008, ADR-009).
-- NEEDS OWNER APPROVAL before release (M5): remove the FCC000 hello analyzer, `Units.topLevelBindings`/`NamedBinding` and their tests (ADR-006, ADR-009). Deleting tests needs approval, so they stay for now.
+- [ ] NEEDS OWNER APPROVAL before release (M5): remove the FCC000 hello analyzer, `Units.topLevelBindings`/`NamedBinding` and their tests (ADR-006, ADR-009). Deleting tests needs approval, so they stay for now.
 - Deep-nesting regression test added in M1 (100 nested ifs, 2 000-stage pipeline); the walker recurses per nesting level, bounded by what the FCS parser accepts.
 - Integration test helper resolves `dotnet` from PATH and reads output after the exit wait (security M0, low risk in tests).
 

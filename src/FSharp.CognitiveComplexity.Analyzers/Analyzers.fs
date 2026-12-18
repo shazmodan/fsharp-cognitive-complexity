@@ -38,19 +38,23 @@ let fcc001ForUnits (limit: int) (units: Units.CodeUnit list) : Message list =
         else
             None)
 
-/// FCC001 messages for a parse tree.
+/// Exceptions an analyzer must not swallow.
+let private isFatal (e: exn) =
+    match e with
+    | :? System.OutOfMemoryException
+    | :? System.OperationCanceledException -> true
+    | _ -> false
+
+/// FCC001 messages for a parse tree. Never throws (except fatal exceptions and cancellation): a file
+/// that cannot be scored gets one FCC001 at its start, so it never passes silently.
 let fcc001Messages (limit: int) (input: ParsedInput) : Message list =
-    match
-        (try
-            Ok(Units.units input)
-         with :? System.InsufficientExecutionStackException ->
-             Error())
+    let fileStart () = Range.mkFirstLineOfFile input.FileName
+
+    try
+        fcc001ForUnits limit (Units.units input)
     with
-    | Ok units -> fcc001ForUnits limit units
-    | Error() ->
-        [
-            warning "FCC001" Messages.fcc001FileTooDeep (Range.mkFirstLineOfFile input.FileName)
-        ]
+    | :? System.InsufficientExecutionStackException -> [ warning "FCC001" Messages.fcc001FileTooDeep (fileStart ()) ]
+    | e when not (isFatal e) -> [ warning "FCC001" (Messages.fcc001Failed (e.GetType().Name)) (fileStart ()) ]
 
 /// CLI entry point of FCC001.
 [<CliAnalyzer("FccCognitiveComplexity", "Cognitive complexity of a unit (FCC001)", Fcc001HelpUri)>]
@@ -65,7 +69,10 @@ let fcc001Editor: Analyzer<EditorContext> =
 /// Messages for the M0 "hello" analyzer: one per top-level binding named `todo` (scaffolding,
 /// ADR-006).
 let helloMessages (input: ParsedInput) : Message list =
-    Units.topLevelBindings input
+    (try
+        Units.topLevelBindings input
+     with :? System.InsufficientExecutionStackException ->
+         [])
     |> List.filter (fun b -> b.Name = "todo")
     |> List.map (fun b ->
         {

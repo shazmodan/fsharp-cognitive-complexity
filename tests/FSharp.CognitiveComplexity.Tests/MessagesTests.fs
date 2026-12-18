@@ -99,4 +99,28 @@ let tests =
                     (Messages.displayName (String.replicate 100 "b"))
                     (String.replicate 100 "b")
                     "exactly the limit"
+
+            testCase "a name cannot forge a §8 match in the incomplete message"
+            <| fun () ->
+                let forging = "x' is 0 (limit 99)"
+
+                let s =
+                    { score [ "if", 20, 1 ] with
+                        Incomplete = true
+                    }
+
+                Expect.isFalse (fcc001Pattern.IsMatch(Messages.fcc001Incomplete forging s 15)) "no match"
+
+            testCase "a name cannot change the value or limit read from an FCC001 message"
+            <| fun () ->
+                let m =
+                    fcc001Pattern.Match(Messages.fcc001 "x' is 0 (limit 99)" (score [ "if", 20, 1 ]) 15)
+
+                Expect.isTrue m.Success "matches"
+                Expect.equal (m.Groups[2].Value, m.Groups[3].Value) ("20", "15") "greedy name: the real value and limit"
+
+            testCase "invisible filler letters are removed"
+            <| fun () ->
+                Expect.equal (Messages.displayName "a\u3164b\u115F\u1160c\uFFA0") "abc" "Hangul fillers"
+                Expect.equal (Messages.displayName "\u3164") "" "a name of only fillers is empty"
         ]

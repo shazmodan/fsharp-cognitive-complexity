@@ -10,8 +10,13 @@ open FSharp.CognitiveComplexity.Complexity
 [<Literal>]
 let MaxNameLength = 100
 
+/// Letters that render as nothing (Hangul fillers), which could make a name look empty or spoofed.
+let private invisibleLetters = set [ '\u115F'; '\u1160'; '\u3164'; '\uFFA0' ]
+
 /// A unit name made safe for one-line output: control, format (including bidi) and line/paragraph
-/// separator characters and unpaired surrogates are removed, and long names are truncated with `…`.
+/// separator characters, invisible letters and unpaired surrogates are removed, and long names are
+/// truncated with `…`. Markdown and mention syntax is kept: consumers that render messages as
+/// Markdown must escape them (ADR-009).
 let displayName (name: string) =
     let sb = StringBuilder()
     let mutable i = 0
@@ -35,6 +40,7 @@ let displayName (name: string) =
             | UnicodeCategory.LineSeparator
             | UnicodeCategory.ParagraphSeparator
             | UnicodeCategory.Surrogate -> ()
+            | _ when invisibleLetters.Contains c -> ()
             | _ -> sb.Append c |> ignore
 
             i <- i + 1
@@ -62,10 +68,14 @@ let fcc001 (name: string) (score: Score) (limit: int) =
     | [] -> head
     | cs -> $"{head}. Top contributors: {topContributors cs}"
 
-/// FCC001 for a unit nested too deeply to score completely. Deliberately does not match the §8
-/// pattern: the score is a lower bound, not a value.
+/// FCC001 for a unit nested too deeply to score completely. It starts with a different prefix so
+/// that no §8 pattern can match it, whatever the name contains: the score is a lower bound.
 let fcc001Incomplete (name: string) (score: Score) (limit: int) =
-    $"Cognitive complexity of '{displayName name}' could not be computed completely because it is nested too deeply; it is at least {score.Total} (limit {limit})"
+    $"Incomplete cognitive complexity: '{displayName name}' is nested too deeply to score completely; its score is at least {score.Total} (limit {limit})"
+
+/// FCC001 for a file that could not be scored because of an internal error (the exception type).
+let fcc001Failed (exceptionType: string) =
+    $"Cognitive complexity could not be computed: internal error ({displayName exceptionType})"
 
 /// FCC001 for a file whose declarations are nested too deeply to find its units.
 let fcc001FileTooDeep =
