@@ -1,7 +1,7 @@
 # Progress — fsharp-cognitive-complexity
 
 ## Current
-Milestone: M2 — FCC001 analyzer
+Milestone: M3 — FCC002–FCC004 and configuration
 Status: not started
 
 ## Milestones
@@ -14,19 +14,21 @@ Status: not started
   - [x] T1.1 Units (modules, nested/namespaces, lets, members, rec groups, get/set properties)
   - [x] T1.2 Complexity per §4 with contributions (ADR-008)
   - [x] T1.3 docs/spec.md (64 examples) and SpecTests
-- [ ] M2 — FCC001 analyzer
+- [x] M2 — FCC001 analyzer (merged; reviewer and security approved in round 2)
+  - [x] T2.1 CLI + editor analyzers (one pure function; same-diagnostics test with real contexts)
+  - [x] T2.2 Messages per §5 with top contributors; §8 pattern tests (ADR-009)
+  - [x] T2.3 docs/rules/FCC001.md
 - [ ] M3 — FCC002–FCC004 and configuration
 - [ ] M4 — Calibration
 - [ ] M5 — Packaging, docs, release prep
 - [ ] M6 — Gate runner integration (in agent-gates; needs agent-gates plan 05)
 
 ## Follow-ups (non-blocking review findings, ideas)
-- M2 (security M1): sanitize and truncate unit names when they go into diagnostic messages (backtick names can hold control/bidi characters and newlines); report a diagnostic when a score is `Incomplete` and never treat an incomplete score as passing (security M1 round 2).
-- M2: unit discovery in Units.fs (`declUnits`, `memberParts`, `bindingName`) recurses without a stack guard; its depth is bounded by what the FCS parser accepts. Add the guard (or catch) at the analyzer boundary, and document that scoring runs on the host's thread (review M1 round 2).
-- M2: remove the FCC000 hello analyzer and `Units.topLevelBindings`/`NamedBinding` (ADR-006), together with their tests, when FCC001 replaces them.
+- Scoring runs on the analyzer host's thread; the stack guards make deep input report an incomplete score instead of overflowing (ADR-008, ADR-009).
+- [ ] NEEDS OWNER APPROVAL before release (M5): remove the FCC000 hello analyzer, `Units.topLevelBindings`/`NamedBinding` and their tests (ADR-006, ADR-009). Deleting tests needs approval, so they stay for now.
 - Deep-nesting regression test added in M1 (100 nested ifs, 2 000-stage pipeline); the walker recurses per nesting level, bounded by what the FCS parser accepts.
 - Integration test helper resolves `dotnet` from PATH and reads output after the exit wait (security M0, low risk in tests).
 
 ## Notes for the next session
 - Started before agent-gates plan 01 merged (ADR-005): agent-gates M1 is blocked on a human decision.
-- The hello analyzer (FCC000) is scaffolding; replace it with FCC001 in M2.
+- The hello analyzer (FCC000) is still registered next to FCC001; removing it needs owner approval (see follow-ups).

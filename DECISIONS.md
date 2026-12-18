@@ -1,5 +1,19 @@
 # Decisions
 
+## ADR-009 — FCC001 analyzer details (2026-12-18)
+Context: M2 wires FCC001 into the SDK. Unit names come from source (backtick names can hold any character) and go into messages that end up in CI logs; scores can be incomplete (ADR-008).
+Decision:
+- The CLI and editor entry points call one pure function on `ParseFileResults.ParseTree`; a test builds both contexts from one real FCS check and asserts identical diagnostics.
+- Names in messages are sanitized (control, format/bidi, line/paragraph separators and unpaired surrogates removed) and truncated to 100 UTF-16 code units with `…`.
+- An incomplete score is always reported as FCC001, with a message that states a lower bound and deliberately does not match the §8 pattern, so the gate runner attaches no metric. If unit discovery itself runs out of stack, one FCC001 is reported at the start of the file.
+- The incomplete-score message starts with "Incomplete cognitive complexity:", so no §8 pattern can match it whatever the name contains (security review M2: a name like ``x' is 0 (limit 99)`` would otherwise forge a passing value); the gate runner sees such a unit as an FCC001 warning without a metric. In the normal message the §8 regex's greedy name group takes the last `is N (limit M)`, which the analyzer writes, so a name cannot change the value read.
+- Markdown and mention syntax in names (`[x](url)`, `@team`, `#1`) is kept; consumers that render messages as Markdown must escape them. Known blank-rendering letters (Hangul fillers, Khmer inherent vowels, braille blank) are removed; this list is best-effort and the impact of a blank-looking name is cosmetic. `bindingName` recurses only in tail position (`Typed`/`Attrib` chains), so deep patterns cannot exhaust the stack.
+- `fcc001Messages` never throws except fatal exceptions and cancellation (`failClosed`, tested directly): any other exception becomes one FCC001 at the start of the file naming the exception type. The hello analyzer returns nothing on any non-fatal exception.
+- The editor-equals-CLI test feeds both entry points one shared FCS parse and check of the fixture as a script; the real CLI's context building is covered by the integration test.
+- The limit is the constant 15 until configuration arrives in M3.
+- The FCC000 hello analyzer stays registered for now: removing it means deleting its tests, which needs the owner's approval (recorded in PROGRESS.md for before release).
+Deviation from plan: no.
+
 ## ADR-008 — Scoring interpretations, unit details and stack safety (2026-12-18)
 Context: M1 implements plan §3 and §4. Review round 1 found that two first-draft interpretations (unit-level lambdas did not nest; `else⏎if` counted as nested) changed §4, so they were dropped: §4 is followed literally where it is precise. The remaining points are what §4 leaves open; each has an example in docs/spec.md ("Interpretation notes").
 Decision:

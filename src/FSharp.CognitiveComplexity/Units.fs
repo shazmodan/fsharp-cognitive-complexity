@@ -46,6 +46,8 @@ let private lastIdent (SynLongIdent(id = ids; trivia = trivia)) =
 /// The declared name of a binding's head pattern: `f` in `let f x = …`, `x` in `let x: int = …`,
 /// `Validate` in `member this.Validate() = …`. Other patterns (tuples, wildcards, unions) have none.
 let rec bindingName (pat: SynPat) : (string * range) option =
+    System.Runtime.CompilerServices.RuntimeHelpers.EnsureSufficientExecutionStack()
+
     match pat with
     | SynPat.Named(ident = SynIdent(ident, trivia)) -> Some(identText ident trivia, ident.idRange)
     | SynPat.LongIdent(longDotId = lid) -> lastIdent lid
@@ -69,6 +71,8 @@ let hasParameters (SynBinding(headPat = pat)) =
 /// The bindings and extra scored expressions of a member definition (members of types, object
 /// expressions and interface implementations).
 let rec memberParts (m: SynMemberDefn) : (SynBinding list * SynExpr list) list =
+    System.Runtime.CompilerServices.RuntimeHelpers.EnsureSufficientExecutionStack()
+
     match m with
     | SynMemberDefn.Member(memberDefn = b) -> [ [ b ], [] ]
     | SynMemberDefn.GetSetMember(memberDefnForGet = get; memberDefnForSet = set) ->
@@ -168,6 +172,8 @@ let private typeUnits (SynTypeDefn(typeInfo = SynComponentInfo(longId = longId);
 let rec private declUnits (decls: SynModuleDecl list) =
     decls
     |> List.collect (fun decl ->
+        System.Runtime.CompilerServices.RuntimeHelpers.EnsureSufficientExecutionStack()
+
         match decl with
         | SynModuleDecl.Let(isRecursive = isRec; bindings = bindings) -> letUnits "" isRec bindings
         | SynModuleDecl.NestedModule(decls = inner) -> declUnits inner
@@ -185,6 +191,7 @@ let rec private declUnits (decls: SynModuleDecl list) =
         | SynModuleDecl.HashDirective _ -> [])
 
 /// All units of an implementation file, in declaration order. Signature files have none.
+/// Throws InsufficientExecutionStackException if declarations are nested too deeply to walk.
 let units (input: ParsedInput) : CodeUnit list =
     match input with
     | ParsedInput.ImplFile(ParsedImplFileInput(contents = modules)) ->
@@ -198,6 +205,8 @@ type NamedBinding = { Name: string; NameRange: range }
 let rec private declBindings (decls: SynModuleDecl list) =
     decls
     |> List.collect (fun decl ->
+        System.Runtime.CompilerServices.RuntimeHelpers.EnsureSufficientExecutionStack()
+
         match decl with
         | SynModuleDecl.Let(bindings = bindings) ->
             bindings

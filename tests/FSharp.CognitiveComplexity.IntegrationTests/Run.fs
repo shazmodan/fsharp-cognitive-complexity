@@ -78,3 +78,11 @@ let packAnalyzer (target: string) =
     let extracted = Path.Combine(target, "extracted")
     Compression.ZipFile.ExtractToDirectory(nupkg, extracted)
     nupkg, Path.Combine(extracted, "analyzers", "dotnet", "fs")
+
+/// The analyzer, packed and extracted once per test run (packing in parallel would race on obj/);
+/// the directory is deleted when the process exits.
+let packedAnalyzer =
+    lazy
+        (let dir = tempDir "fcc-pack"
+         System.AppDomain.CurrentDomain.ProcessExit.Add(fun _ -> cleanup dir)
+         packAnalyzer dir)
