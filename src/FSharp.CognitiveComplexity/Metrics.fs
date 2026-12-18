@@ -43,8 +43,9 @@ let parameterCount (u: CodeUnit) =
     | bs -> bs |> List.map bindingParameters |> List.max
 
 /// Which lines of a file hold code, from one pass of the F# tokenizer: a line holds code when it
-/// starts inside a string literal or has a token that is not whitespace or a comment. Linear in the
-/// size of the file. Index 0 is line 1.
+/// starts inside a string literal or has a token that is not whitespace or a comment. Lines of an
+/// inactive `#if` branch (the tokenizer knows no defines, and the project may define the symbol)
+/// count when they are not blank or a directive. Linear in the size of the file. Index 0 is line 1.
 let codeLines (lines: string array) : bool array =
     let tokenizer = FSharpSourceTokenizer([], Some "Analyzed.fs", None)
     let mutable state = FSharpTokenizerLexState.Initial
@@ -56,6 +57,9 @@ let codeLines (lines: string array) : bool array =
             | FSharpTokenizerColorState.String
             | FSharpTokenizerColorState.VerbatimString
             | FSharpTokenizerColorState.TripleQuoteString -> true
+            | FSharpTokenizerColorState.IfDefSkip ->
+                let trimmed = line.Trim()
+                trimmed.Length > 0 && not (trimmed.StartsWith "#")
             | _ -> false
 
         let lineTokenizer = tokenizer.CreateLineTokenizer line

@@ -150,6 +150,9 @@ let find (directory: string) : string option =
         let rec go (dir: DirectoryInfo) (found: string option) =
             if isNull dir then
                 None
+            elif dir.Attributes.HasFlag FileAttributes.ReparsePoint then
+                // A linked directory could lead outside the repository: no configuration.
+                None
             else
                 let found =
                     match found with

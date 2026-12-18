@@ -91,6 +91,13 @@ let tests =
                     3
                     "a comment-only line inside a hole"
 
+            testCase "FCC004 counts the lines of inactive #if branches; #else and #endif are not code"
+            <| fun () ->
+                let source =
+                    "module M\n\nlet f () =\n#if NEVER_DEFINED\n    1\n\n#else\n    2\n#endif\n"
+
+                Expect.equal (lines source "f") 4 "header, #if, both branches' code"
+
             testCase "FCC004 is linear: a 1 MB line of comments is counted quickly"
             <| fun () ->
                 let source =

@@ -88,10 +88,12 @@ let ruleMessagesForUnit (config: Config.Config) (isCode: int -> bool) (u: Units.
 let analyze (config: Config.Config) (sourceLines: string array) (input: ParsedInput) : Message list =
     failClosed input.FileName (fun () ->
         let units = Units.units input
-        let code = Metrics.codeLines sourceLines
+        // Only FCC004 needs the tokenizer pass. The lines and the tree come from the same source
+        // text, so a unit's lines are always inside the array.
+        let code = lazy (Metrics.codeLines sourceLines)
 
         let isCode line =
-            line >= 1 && line <= code.Length && code[line - 1]
+            line >= 1 && line <= code.Value.Length && code.Value[line - 1]
 
         [
             if config.Fcc001.Enabled then
