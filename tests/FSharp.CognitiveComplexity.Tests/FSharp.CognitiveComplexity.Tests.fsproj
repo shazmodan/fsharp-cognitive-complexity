@@ -17,6 +17,7 @@
     <Compile Include="MetricsTests.fs" />
     <Compile Include="ConfigTests.fs" />
     <Compile Include="RulesTests.fs" />
+    <Compile Include="ReadmeTests.fs" />
     <Compile Include="HelloTests.fs" />
     <Compile Include="Main.fs" />
   </ItemGroup>
