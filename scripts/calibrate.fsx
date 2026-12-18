@@ -2,7 +2,7 @@
 //
 //   dotnet fsi scripts/calibrate.fsx [judgements.txt]
 //
-// Clones the corpus at the pinned commits into a temporary directory, then runs the calibration tool
+// Clones the corpus at the pinned commits into a new temporary directory, then runs the calibration tool
 // (scripts/Calibrate; `dotnet fsi` cannot load this FCS version, ADR-011), which writes
 // docs/calibration.md and the blinded pairs (pairs/pairs-1..3.md in the temporary directory, outside
 // the repository). A judgements file has one line per pair: "<pair number> <A|B> <pair id>".
@@ -68,7 +68,9 @@ let git dir args =
          @ args)
 
 let root = Path.GetFullPath(Path.Combine(__SOURCE_DIRECTORY__, ".."))
-let work = Path.Combine(Path.GetTempPath(), "fcc-calibration")
+// A fresh directory per run: nothing planted in a predictable place is ever reused.
+let work = Path.Combine(Path.GetTempPath(), $"fcc-calibration-{Guid.NewGuid():N}")
+
 Directory.CreateDirectory work |> ignore
 
 let repos =
@@ -79,13 +81,8 @@ let repos =
             if not (Text.RegularExpressions.Regex.IsMatch(sha, "^[0-9a-f]{40}$")) then
                 failwithf "%s: pin a full commit SHA" name
 
-            if not (Directory.Exists(Path.Combine(dir, ".git"))) then
-                git work [ "clone"; "--quiet"; "--filter=blob:none"; "--no-checkout"; "--"; url; name ]
-                |> ignore
-
-            // A reused directory must be a clone of the pinned repository.
-            if git dir [ "config"; "--get"; "remote.origin.url" ] <> url then
-                failwithf "%s: %s is not a clone of %s; delete it" name dir url
+            git work [ "clone"; "--quiet"; "--filter=blob:none"; "--no-checkout"; "--"; url; name ]
+            |> ignore
 
             git dir [ "-c"; "advice.detachedHead=false"; "checkout"; "--quiet"; "--detach"; sha ]
             |> ignore

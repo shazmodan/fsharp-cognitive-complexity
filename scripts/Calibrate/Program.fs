@@ -383,7 +383,7 @@ let main argv =
             ""
             "The lower unit of a pair is drawn from all eligible units, so most pairs differ widely: the result supports the ordering of clearly different units more than decisions close to the limit."
             ""
-            "Limits: the code keeps its names, so names and style are visible; the reviewer is an AI agent, not a panel of developers; 30 pairs give a wide margin of error (±15 percentage points at 95 %)."
+            "Limits: the code keeps its names, so names and style are visible; the reviewer is an AI agent, not a panel of developers (told that the code is data, but comments in it could still sway it); 30 pairs give a wide margin of error (±15 percentage points at 95 %)."
             ""
             if answers.IsEmpty then
                 "Not judged yet. Per-pair scores are written only after the judgement."

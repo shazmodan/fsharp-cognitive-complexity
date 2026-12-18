@@ -6,9 +6,8 @@ open FSharp.Compiler.Syntax
 open FSharp.Compiler.Text
 open FSharp.CognitiveComplexity
 
-/// Default FCC001 limit: a unit scoring above it is reported (plan §3).
-[<Literal>]
-let DefaultFcc001Limit = 6
+/// Default FCC001 limit: a unit scoring above it is reported (ADR-011; defined once, in Config).
+let DefaultFcc001Limit = Config.defaults.Fcc001.Limit
 
 [<Literal>]
 let private RulesHelpUri =
