@@ -103,9 +103,17 @@ let tests =
                 let source =
                     "module M\n\nlet f () =\n    " + String.replicate 250_000 "(**)" + " 1\n"
 
+                // Timed: the tokenizer pass (codeLines, where a quadratic regression would show) and lineCount.
+                // Parsing is the compiler's work, not ours, and is left out.
+                let tree = parse source
+                let u = Units.units tree |> List.find (fun u -> u.Name = "f")
+                let text = source.Split('\n')
                 let sw = System.Diagnostics.Stopwatch.StartNew()
-                Expect.equal (lines source "f") 2 "header and the line"
-                Expect.isLessThan sw.Elapsed.TotalSeconds 5.0 "fast"
+                let code = Metrics.codeLines text
+                let count = Metrics.lineCount (fun l -> code[l - 1]) u
+                let elapsed = sw.Elapsed.TotalSeconds
+                Expect.equal count 2 "header and the line"
+                Expect.isLessThan elapsed 5.0 "fast"
 
             testCase "FCC002: a single match has depth 1; case bodies, guards and lambdas in between nest"
             <| fun () ->
