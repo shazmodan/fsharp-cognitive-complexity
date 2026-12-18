@@ -20,22 +20,22 @@ let tests =
     testList
         "README"
         [
-            testCase "every JSON snippet parses, and every fcc.json snippet is accepted by the configuration parser"
+            testCase "every json block is a valid fcc.json; jsonc blocks (editor settings) parse"
             <| fun () ->
-                let json = blocks "json"
-                Expect.isNonEmpty json "JSON snippets"
-
-                let configs =
-                    json
-                    |> List.filter (fun b ->
-                        use doc = JsonDocument.Parse b
-                        let mutable rules = Unchecked.defaultof<JsonElement>
-                        doc.RootElement.TryGetProperty("rules", &rules))
-
-                Expect.isNonEmpty configs "an fcc.json snippet"
+                let configs = blocks "json"
+                Expect.isNonEmpty configs "fcc.json snippets"
 
                 for c in configs do
                     match Config.parse c with
                     | Ok _ -> ()
                     | Error e -> failtestf "README fcc.json rejected: %s\n%s" e c
+
+                let settings = blocks "jsonc"
+                Expect.isNonEmpty settings "editor settings snippets"
+
+                for b in settings do
+                    use _ =
+                        JsonDocument.Parse(b, JsonDocumentOptions(CommentHandling = JsonCommentHandling.Skip))
+
+                    ()
         ]

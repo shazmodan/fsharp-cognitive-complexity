@@ -171,15 +171,22 @@ let tests =
                     let project = Path.Combine(temp, "Fresh")
                     let packages = Path.Combine(temp, "packages")
                     Directory.CreateDirectory project |> ignore
+                    // Isolation: no MSBuild props from above, and a .git so no fcc.json above is read.
+                    Directory.CreateDirectory(Path.Combine(temp, ".git")) |> ignore
+                    File.WriteAllText(Path.Combine(temp, "Directory.Build.props"), "<Project />")
+                    File.WriteAllText(Path.Combine(temp, "Directory.Build.targets"), "<Project />")
+                    File.WriteAllText(Path.Combine(temp, "Directory.Packages.props"), "<Project />")
+                    let nugetConfig = Path.Combine(temp, "nuget.config")
+                    let xmlFeed = System.Security.SecurityElement.Escape feed
 
                     // An empty package cache and only two sources: the local feed and nuget.org.
                     File.WriteAllText(
-                        Path.Combine(temp, "nuget.config"),
+                        nugetConfig,
                         $"""<?xml version="1.0" encoding="utf-8"?>
 <configuration>
   <packageSources>
     <clear />
-    <add key="local" value="{feed}" />
+    <add key="local" value="{xmlFeed}" />
     <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
   </packageSources>
   <packageSourceMapping>
@@ -205,9 +212,18 @@ let tests =
                         Path.Combine(project, "Library.fs")
                     )
 
-                    let env = [ "NUGET_PACKAGES", packages ]
+                    let env =
+                        [
+                            "NUGET_PACKAGES", packages
+                            "NUGET_HTTP_CACHE_PATH", Path.Combine(temp, "http-cache")
+                        ]
+
                     let fsproj = Path.Combine(project, "Fresh.fsproj")
-                    let code, out, err = runWith env project "dotnet" [ "restore"; fsproj ]
+
+                    // --configfile: only this nuget.config, no user- or machine-level settings.
+                    let code, out, err =
+                        runWith env project "dotnet" [ "restore"; fsproj; "--configfile"; nugetConfig ]
+
                     Expect.equal code 0 $"restore: {out} {err}"
 
                     let analyzers =
@@ -221,6 +237,25 @@ let tests =
                         )
 
                     Expect.isTrue (Directory.Exists analyzers) $"installed analyzer folder {analyzers}"
+
+                    // The package came from the local feed, not from nuget.org.
+                    use metadata =
+                        JsonDocument.Parse(
+                            File.ReadAllText(
+                                Path.Combine(
+                                    packages,
+                                    id.ToLowerInvariant(),
+                                    version.ToLowerInvariant(),
+                                    ".nupkg.metadata"
+                                )
+                            )
+                        )
+
+                    Expect.equal
+                        (Path.GetFullPath(metadata.RootElement.GetProperty("source").GetString()).TrimEnd('\\', '/'))
+                        (Path.GetFullPath(feed).TrimEnd('\\', '/'))
+                        "restored from the local feed"
+
                     let sarif = Path.Combine(temp, "fresh.sarif")
 
                     let code, out, err =
@@ -252,14 +287,17 @@ let tests =
                 finally
                     cleanup temp
 
-            testCase "every flag in the README's commands exists"
+            testCase "every flag in the README's commands and in the docs' inline code exists"
             <| fun () ->
                 let root = repoRoot.Value
 
-                let text = File.ReadAllText(Path.Combine(root, "README.md")).Replace("\r\n", "\n")
+                let read (path: string) =
+                    File.ReadAllText(path).Replace("\r\n", "\n")
+
+                let readme = read (Path.Combine(root, "README.md"))
 
                 let commands =
-                    Regex.Matches(text, "```bash\n(.*?)\n```", RegexOptions.Singleline)
+                    Regex.Matches(readme, "```bash\n(.*?)\n```", RegexOptions.Singleline)
                     |> Seq.collect (fun m -> m.Groups[1].Value.Split('\n'))
                     |> Seq.map (fun l -> l.Trim())
                     |> Seq.filter (fun l -> l.StartsWith "dotnet ")
@@ -273,6 +311,28 @@ let tests =
 
                 let helps = System.Collections.Generic.Dictionary<string, string>()
 
+                let help (command: string) =
+                    if not (helps.ContainsKey command) then
+                        let code, out, err =
+                            run root "dotnet" (List.ofArray (command.Split ' ') @ [ "--help" ])
+
+                        Expect.equal code 0 $"{command} --help: {err}"
+                        helps[command] <- out
+
+                    helps[command]
+
+                // A flag exists when the help text has it as a whole token (not part of a longer flag).
+                let exists (helpText: string) (flag: string) =
+                    Regex.IsMatch(helpText, $@"(?<![\w-]){Regex.Escape flag}(?![\w-])")
+
+                let analyzersHelp = help "fsharp-analyzers"
+                Expect.isFalse (exists analyzersHelp "--analyzers") "a truncated flag is not accepted"
+                Expect.isFalse (exists analyzersHelp "--no-such-flag") "an unknown flag is not accepted"
+                Expect.isFalse (exists (help "pack") "-q") "an unknown short flag is not accepted"
+
+                let flags (text: string) =
+                    Regex.Matches(text, @"(?<=\s)--?[a-z][a-z-]*") |> Seq.map (fun m -> m.Value)
+
                 for line in commands do
                     let rest = line.Substring("dotnet ".Length)
 
@@ -281,13 +341,25 @@ let tests =
                         |> List.tryFind (fun k -> rest = k || rest.StartsWith(k + " "))
                         |> Option.defaultWith (fun () -> failtestf "README command not checked: %s" line)
 
-                    if not (helps.ContainsKey command) then
-                        let code, out, err =
-                            run root "dotnet" (List.ofArray (command.Split ' ') @ [ "--help" ])
+                    for flag in flags (" " + rest) do
+                        Expect.isTrue (exists (help command) flag) $"'{flag}' in: {line}"
 
-                        Expect.equal code 0 $"{command} --help: {err}"
-                        helps[command] <- out
+                // Flags in inline code (`--treat-as-error FCC001`) are fsharp-analyzers flags.
+                let docs =
+                    readme
+                    :: (Directory.GetFiles(Path.Combine(root, "docs", "rules"), "*.md")
+                        |> Array.map read
+                        |> List.ofArray)
 
-                    for flag in Regex.Matches(rest, @"(?<=\s)--?[a-z][a-z-]*") |> Seq.map (fun m -> m.Value) do
-                        Expect.stringContains helps[command] flag $"'{flag}' in: {line}"
+                let inline' =
+                    docs
+                    |> Seq.collect (fun d -> Regex.Matches(d, @"`(--[a-z][a-z-]*)[^`\n]*`"))
+                    |> Seq.map (fun m -> m.Groups[1].Value)
+                    |> Seq.distinct
+                    |> List.ofSeq
+
+                Expect.isNonEmpty inline' "inline flags"
+
+                for flag in inline' do
+                    Expect.isTrue (exists analyzersHelp flag) $"inline flag '{flag}'"
         ]
