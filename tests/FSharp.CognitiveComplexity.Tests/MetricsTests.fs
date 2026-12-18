@@ -11,7 +11,8 @@ let private lines (source: string) name =
     let tree = parse source
     let text = source.Replace("\r\n", "\n").Split('\n')
     let u = Units.units tree |> List.find (fun u -> u.Name = name)
-    Metrics.lineCount (fun l -> text[l - 1]) (Metrics.comments tree) u
+    let code = Metrics.codeLines text
+    Metrics.lineCount (fun l -> code[l - 1]) u
 
 let private depth source =
     let u = Units.units (parse source) |> List.head
@@ -63,6 +64,42 @@ let tests =
 
                 Expect.equal (lines source "f") 5 "header and four string lines"
 
+            testCase "FCC004: code next to block comments, comment markers in strings, doc comments, holes"
+            <| fun () ->
+                let count body =
+                    lines ("module M\n\nlet f () =\n" + body + "\n") "f"
+
+                Expect.equal (count "    (* a *) 1") 2 "code after a block comment on the same line"
+
+                Expect.equal
+                    (count "    1 (* opens\n\n    still a comment\n    *)")
+                    2
+                    "code before a block comment that closes later"
+
+                Expect.equal (count "    (* x *) (* y *)\n    2") 2 "a line of only block comments"
+                Expect.equal (count "    \"(* not a comment\"") 2 "(* inside a string"
+                Expect.equal (count "    \"// not a comment\"") 2 "// inside a string"
+                Expect.equal (count "    /// doc comment in a body\n    1") 2 "/// is a comment"
+
+                Expect.equal
+                    (count "    $\"\"\"a {g // hole comment\n               1} b\"\"\"")
+                    3
+                    "interpolated string with a comment in a hole"
+
+                Expect.equal
+                    (count "    $\"\"\"a {g\n               // only a comment\n               1} b\"\"\"")
+                    3
+                    "a comment-only line inside a hole"
+
+            testCase "FCC004 is linear: a 1 MB line of comments is counted quickly"
+            <| fun () ->
+                let source =
+                    "module M\n\nlet f () =\n    " + String.replicate 250_000 "(**)" + " 1\n"
+
+                let sw = System.Diagnostics.Stopwatch.StartNew()
+                Expect.equal (lines source "f") 2 "header and the line"
+                Expect.isLessThan sw.Elapsed.TotalSeconds 5.0 "fast"
+
             testCase "FCC002: a single match has depth 1; case bodies, guards and lambdas in between nest"
             <| fun () ->
                 Expect.equal (depth "module M\n\nlet f x = 0\n") None "no match"
@@ -89,6 +126,22 @@ let tests =
                         "module M\n\nlet f x = task { match! x with Some y -> return (match y with _ -> 1) | None -> return 0 }\n")
                     (Some 2)
                     "match!"
+
+            testCase "FCC002 looks through generic parents: records, tuples, object expressions, try/with, strings"
+            <| fun () ->
+                let inCase inner =
+                    depth $"module M\n\nlet f x = match x with Some y -> {inner} | None -> failwith \"no\"\n"
+
+                Expect.equal (inCase "{ A = (match y with _ -> 1) }") (Some 2) "record field"
+                Expect.equal (inCase "(1, (match y with _ -> 1))") (Some 2) "tuple"
+
+                Expect.equal
+                    (inCase "{ new System.Object() with member _.ToString() = (match y with _ -> \"\") }")
+                    (Some 2)
+                    "object expression member"
+
+                Expect.equal (inCase "(try (match y with _ -> 1) with _ -> 0)") (Some 2) "try/with body"
+                Expect.equal (inCase "$\"{(match y with _ -> 1)}\"") (Some 2) "interpolated string hole"
 
             testCase "FCC002 points at the first deepest match keyword"
             <| fun () ->

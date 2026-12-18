@@ -63,7 +63,7 @@ let fcc001Messages (limit: int) (input: ParsedInput) : Message list =
 let private atName code message (u: Units.CodeUnit) = warning code message u.NameRange
 
 /// FCC002–FCC004 messages for one unit.
-let ruleMessagesForUnit (config: Config.Config) (getLine: int -> string) comments (u: Units.CodeUnit) =
+let ruleMessagesForUnit (config: Config.Config) (isCode: int -> bool) (u: Units.CodeUnit) =
     [
         if config.Fcc002.Enabled then
             match MatchNesting.maxDepth u.Bodies with
@@ -78,23 +78,26 @@ let ruleMessagesForUnit (config: Config.Config) (getLine: int -> string) comment
                 yield atName "FCC003" (Messages.fcc003 u.Name count config.Fcc003.Limit) u
 
         if config.Fcc004.Enabled then
-            let lines = Metrics.lineCount getLine comments u
+            let lines = Metrics.lineCount isCode u
 
             if lines > config.Fcc004.Limit then
                 yield atName "FCC004" (Messages.fcc004 u.Name lines config.Fcc004.Limit) u
     ]
 
-/// All enabled rules for a parse tree (fail-closed). `getLine` returns 1-based source lines.
-let analyze (config: Config.Config) (getLine: int -> string) (input: ParsedInput) : Message list =
+/// All enabled rules for a parse tree (fail-closed), given the lines of its source.
+let analyze (config: Config.Config) (sourceLines: string array) (input: ParsedInput) : Message list =
     failClosed input.FileName (fun () ->
         let units = Units.units input
-        let comments = Metrics.comments input
+        let code = Metrics.codeLines sourceLines
+
+        let isCode line =
+            line >= 1 && line <= code.Length && code[line - 1]
 
         [
             if config.Fcc001.Enabled then
                 yield! fcc001ForUnits config.Fcc001.Limit units
             for u in units do
-                yield! ruleMessagesForUnit config getLine comments u
+                yield! ruleMessagesForUnit config isCode u
         ]
         |> List.sortBy (fun m -> m.Range.StartLine, m.Range.StartColumn, m.Code))
 
@@ -125,15 +128,10 @@ let private run (fileName: string) (sourceText: ISourceText) (input: ParsedInput
                 Error = None
             }
 
-    let lineCount = sourceText.GetLineCount()
+    let lines =
+        Array.init (sourceText.GetLineCount()) (fun i -> sourceText.GetLineString i)
 
-    let getLine line =
-        if line >= 1 && line <= lineCount then
-            sourceText.GetLineString(line - 1)
-        else
-            ""
-
-    configMessages fileName loaded @ analyze loaded.Config getLine input
+    configMessages fileName loaded @ analyze loaded.Config lines input
 
 [<Literal>]
 let private Description =

@@ -36,6 +36,12 @@ let tests =
                     Expect.equal c.Fcc002 Config.defaults.Fcc002 "FCC002 default"
                 | Error e -> failtest e
 
+            testCase "a limit of 0 is allowed (for example no parameters at all)"
+            <| fun () ->
+                match Config.parse """{ "rules": { "FCC003": { "limit": 0 } } }""" with
+                | Ok c -> Expect.equal c.Fcc003.Limit 0 "0"
+                | Error e -> failtest e
+
             testCase "an empty object means defaults"
             <| fun () -> Expect.equal (Config.parse "{}") (Ok Config.defaults) "defaults"
 
@@ -46,7 +52,6 @@ let tests =
                         """{ "rules": { "FCC001": { "limit": "15" } } }"""
                         """{ "rules": { "FCC001": { "enabled": 1 } } }"""
                         """{ "rules": { "FCC001": { "limit": -1 } } }"""
-                        """{ "rules": { "FCC001": { "limit": 0 } } }"""
                         """{ "rules": { "FCC001": { "limit": 2.5 } } }"""
                         """{ "rules": { "FCC001": { "limit": 1e400 } } }"""
                         """{ "rules": { "FCC001": { "limit": 99999999999 } } }"""
@@ -72,10 +77,7 @@ let tests =
                     Directory.CreateDirectory src |> ignore
                     File.WriteAllText(Path.Combine(root, Config.FileName), "{}")
 
-                    Expect.equal
-                        (Config.find src)
-                        (Some(Path.Combine(root, Config.FileName)))
-                        "found above without .git"
+                    Expect.equal (Config.find src) None "outside a repository: none (not even in a parent)"
 
                     Directory.CreateDirectory(Path.Combine(repo, ".git")) |> ignore
                     Expect.equal (Config.find src) None "not above the repository root"
@@ -97,6 +99,42 @@ let tests =
                     Expect.equal loaded.Path (Some path) "path"
                     Expect.isSome loaded.Error "error"
                     Expect.stringContains loaded.Error.Value "larger than 64 KB" "reason")
+
+            testCase "UNC paths are not searched"
+            <| fun () -> Expect.equal (Config.find @"\\server\share\repo\src") None "no network lookups"
+
+            testCase "empty files and links are rejected without being opened as configuration"
+            <| fun () ->
+                withTempDir (fun dir ->
+                    let empty = Path.Combine(dir, "empty.json")
+                    File.WriteAllText(empty, "")
+                    Expect.isTrue (isError (Config.read empty)) "empty"
+                    let target = Path.Combine(dir, "target.json")
+                    File.WriteAllText(target, "{}")
+                    let link = Path.Combine(dir, Config.FileName)
+
+                    let created =
+                        try
+                            File.CreateSymbolicLink(link, target) |> ignore
+                            true
+                        with
+                        | :? System.UnauthorizedAccessException
+                        | :? IOException -> false // creating links needs a privilege on Windows
+
+                    if created then
+                        match Config.read link with
+                        | Error reason -> Expect.stringContains reason "link" "reason"
+                        | Ok _ -> failtest "a link was read")
+
+            testCase "rejection reasons are truncated"
+            <| fun () ->
+                withTempDir (fun dir ->
+                    let path = Path.Combine(dir, Config.FileName)
+                    File.WriteAllText(path, "{ \"" + String.replicate 5000 "k" + "\": 1 }")
+
+                    match Config.read path with
+                    | Error reason -> Expect.isLessThanOrEqual reason.Length (Config.MaxReasonLength + 1) "short"
+                    | Ok _ -> failtest "accepted")
 
             testCase "load caches by last-write time and sees changes"
             <| fun () ->

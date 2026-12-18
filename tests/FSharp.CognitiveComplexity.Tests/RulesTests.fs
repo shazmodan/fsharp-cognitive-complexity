@@ -17,8 +17,7 @@ let private lineOf (text: string) (prefix: string) =
 
 let private analyzeFixture config =
     let text = fixture.Value
-    let lines = text.Split('\n')
-    Analyzers.analyze config (fun l -> lines[l - 1]) (parse text)
+    Analyzers.analyze config (text.Split('\n')) (parse text)
 
 /// The gate runner's patterns (plan §8).
 let patterns =
@@ -72,6 +71,17 @@ let tests =
 
                 Expect.equal (byCode "FCC004").Message "'lines41' is 41 lines long (limit 40)" "FCC004 text"
                 Expect.equal (byCode "FCC003").Range.StartColumn 4 "at the name"
+
+            testCase "the at-limit FCC004 fixture has blank and comment-only lines that must not count"
+            <| fun () ->
+                let text = fixture.Value.Split('\n')
+                let first = lineOf fixture.Value "let lines40"
+                let last = lineOf fixture.Value "let lines41" - 2
+                let block = text[first - 1 .. last - 1]
+                Expect.isTrue (block |> Array.exists (fun l -> l.Trim() = "")) "blank lines"
+                Expect.isTrue (block |> Array.exists (fun l -> l.Trim().StartsWith "//")) "line comments"
+                Expect.isTrue (block |> Array.exists (fun l -> l.Trim().StartsWith "(*")) "block comments"
+                Expect.isGreaterThan block.Length 40 "more than 40 physical lines"
 
             testCase "configuration changes limits and disables rules"
             <| fun () ->

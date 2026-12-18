@@ -82,13 +82,13 @@ let private parseRule (key: string) (current: RuleConfig) (element: JsonElement)
                         match p.Value.ValueKind with
                         | JsonValueKind.Number ->
                             match p.Value.TryGetInt32() with
-                            | true, n when n >= 1 && n <= MaxLimit -> Ok { rule with Limit = n }
-                            | _ -> Error $"rules.{key}.limit must be a whole number from 1 to {MaxLimit}"
+                            | true, n when n >= 0 && n <= MaxLimit -> Ok { rule with Limit = n }
+                            | _ -> Error $"rules.{key}.limit must be a whole number from 0 to {MaxLimit}"
                         | _ -> Error $"rules.{key}.limit must be a number"
                     | other -> Error $"unknown key '{other}' in rules.{key}")))
 
 /// Parses configuration text strictly: an object with optional `rules`, whose keys are rule IDs
-/// with optional `enabled` (boolean) and `limit` (1..100000). Anything else is an error.
+/// with optional `enabled` (boolean) and `limit` (0..100000). Anything else is an error.
 let parse (text: string) : Result<Config, string> =
     let options =
         JsonDocumentOptions(MaxDepth = 8, CommentHandling = JsonCommentHandling.Disallow, AllowTrailingCommas = false)
@@ -132,56 +132,86 @@ let parse (text: string) : Result<Config, string> =
                                                 $"""unknown rule '{other}' (expected one of {String.Join(", ", ruleKeys)})""")))
                         | "rules" -> Error "rules must be an object"
                         | other -> Error $"unknown key '{other}'")))
-    with :? JsonException as e ->
-        Error $"not valid JSON ({e.Message})"
+    with
+    | :? JsonException as e -> Error $"not valid JSON ({e.Message})"
+    | e when not (e :? OutOfMemoryException) -> Error $"it could not be parsed ({e.GetType().Name})"
 
-/// The configuration file that applies to a directory: `fcc.json` in it or the nearest parent,
-/// not looking above the first directory that contains `.git`.
+let private isGitRoot (dir: DirectoryInfo) =
+    Directory.Exists(Path.Combine(dir.FullName, ".git"))
+    || File.Exists(Path.Combine(dir.FullName, ".git"))
+
+/// The configuration file that applies to a directory: the nearest `fcc.json` from the directory up
+/// to the first directory that contains `.git`. Outside a git repository, and for UNC paths, there
+/// is none: configuration is only taken from inside the repository being analyzed.
 let find (directory: string) : string option =
-    let rec go (dir: DirectoryInfo) =
-        if isNull dir then
-            None
-        else
-            let candidate = Path.Combine(dir.FullName, FileName)
-
-            if File.Exists candidate then
-                Some candidate
-            elif
-                Directory.Exists(Path.Combine(dir.FullName, ".git"))
-                || File.Exists(Path.Combine(dir.FullName, ".git"))
-            then
+    if directory.StartsWith(@"\\") || directory.StartsWith("//") then
+        None
+    else
+        let rec go (dir: DirectoryInfo) (found: string option) =
+            if isNull dir then
                 None
             else
-                go dir.Parent
+                let found =
+                    match found with
+                    | Some _ -> found
+                    | None ->
+                        let candidate = Path.Combine(dir.FullName, FileName)
+                        if File.Exists candidate then Some candidate else None
 
-    go (DirectoryInfo directory)
+                if isGitRoot dir then found else go dir.Parent found
 
-/// Reads and parses one configuration file, bounded by size.
+        go (DirectoryInfo directory) None
+
+/// Longest rejection reason kept (reasons can quote keys from the file).
+[<Literal>]
+let MaxReasonLength = 200
+
+let private truncate (reason: string) =
+    if reason.Length > MaxReasonLength then
+        reason.Substring(0, MaxReasonLength) + "…"
+    else
+        reason
+
+/// Reads and parses one configuration file. Only a non-empty regular file that is not a link is
+/// opened, so a FIFO or device (size 0) is never opened and cannot block; the read is bounded.
 let read (path: string) : Result<Config, string> =
-    try
-        let info = FileInfo path
+    let result =
+        try
+            let info = FileInfo path
 
-        if info.Length > int64 MaxFileBytes then
-            Error $"the file is larger than {MaxFileBytes / 1024} KB"
-        else
-            use stream =
-                new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite)
-
-            let buffer = Array.zeroCreate<byte>(MaxFileBytes + 1)
-            let mutable total = 0
-            let mutable read = -1
-
-            while read <> 0 && total <= MaxFileBytes do
-                read <- stream.Read(buffer, total, buffer.Length - total)
-                total <- total + read
-
-            if total > MaxFileBytes then
+            if
+                not (isNull info.LinkTarget)
+                || info.Attributes.HasFlag FileAttributes.ReparsePoint
+            then
+                Error "it is a link; only a regular file is read"
+            elif info.Length = 0L then
+                Error "it is empty or not a regular file"
+            elif info.Length > int64 MaxFileBytes then
                 Error $"the file is larger than {MaxFileBytes / 1024} KB"
             else
-                parse (Text.Encoding.UTF8.GetString(buffer, 0, total).TrimStart('\uFEFF'))
-    with
-    | :? IOException
-    | :? UnauthorizedAccessException as e -> Error $"it could not be read ({e.GetType().Name})"
+                use stream =
+                    new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite)
+
+                let buffer = Array.zeroCreate<byte>(MaxFileBytes + 1)
+                let mutable total = 0
+                let mutable read = -1
+
+                while read <> 0 && total <= MaxFileBytes do
+                    read <- stream.Read(buffer, total, buffer.Length - total)
+                    total <- total + read
+
+                if total > MaxFileBytes then
+                    Error $"the file is larger than {MaxFileBytes / 1024} KB"
+                else
+                    parse (Text.Encoding.UTF8.GetString(buffer, 0, total).TrimStart('\uFEFF'))
+        with e when not (e :? OutOfMemoryException) ->
+            Error $"it could not be read ({e.GetType().Name})"
+
+    result |> Result.mapError truncate
+
+/// Most configuration files kept in the cache; it is cleared when full.
+[<Literal>]
+let MaxCacheEntries = 1000
 
 let private cache =
     ConcurrentDictionary<string, DateTime * int64 * Result<Config, string>>()
@@ -216,11 +246,14 @@ let load (analyzedFile: string) : Loaded =
                 | true, (time, length, cached) when (time, length) = stamp -> cached
                 | _ ->
                     let parsed = read path
+
+                    if cache.Count >= MaxCacheEntries then
+                        cache.Clear()
+
                     cache[path] <- (fst stamp, snd stamp, parsed)
                     parsed
-            with
-            | :? IOException
-            | :? UnauthorizedAccessException as e -> Error $"it could not be read ({e.GetType().Name})"
+            with e when not (e :? OutOfMemoryException) ->
+                Error $"it could not be read ({e.GetType().Name})"
 
         match result with
         | Ok config ->

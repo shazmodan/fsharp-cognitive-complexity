@@ -2,8 +2,7 @@
 module FSharp.CognitiveComplexity.Metrics
 
 open FSharp.Compiler.Syntax
-open FSharp.Compiler.SyntaxTrivia
-open FSharp.Compiler.Text
+open FSharp.Compiler.Tokenization
 open FSharp.CognitiveComplexity.Units
 
 /// Parameters declared by one argument pattern: each tuple element counts, `()` counts 0.
@@ -43,59 +42,49 @@ let parameterCount (u: CodeUnit) =
     | [] -> 0
     | bs -> bs |> List.map bindingParameters |> List.max
 
-/// The comments of a parsed file.
-let comments (input: ParsedInput) : CommentTrivia list =
-    match input with
-    | ParsedInput.ImplFile(ParsedImplFileInput(trivia = trivia)) -> trivia.CodeComments
-    | ParsedInput.SigFile(ParsedSigFileInput(trivia = trivia)) -> trivia.CodeComments
+/// Which lines of a file hold code, from one pass of the F# tokenizer: a line holds code when it
+/// starts inside a string literal or has a token that is not whitespace or a comment. Linear in the
+/// size of the file. Index 0 is line 1.
+let codeLines (lines: string array) : bool array =
+    let tokenizer = FSharpSourceTokenizer([], Some "Analyzed.fs", None)
+    let mutable state = FSharpTokenizerLexState.Initial
 
-let private stringRanges (u: CodeUnit) =
-    let ranges = ResizeArray<range>()
+    lines
+    |> Array.map (fun line ->
+        let insideString =
+            match FSharpLineTokenizer.ColorStateOfLexState state with
+            | FSharpTokenizerColorState.String
+            | FSharpTokenizerColorState.VerbatimString
+            | FSharpTokenizerColorState.TripleQuoteString -> true
+            | _ -> false
 
-    u.Bodies
-    |> Syntax.iterExprs (fun e ->
-        match e with
-        | SynExpr.Const(constant = SynConst.String _; range = r)
-        | SynExpr.InterpolatedString(range = r) when r.EndLine > r.StartLine -> ranges.Add r
-        | _ -> ())
+        let lineTokenizer = tokenizer.CreateLineTokenizer line
+        let mutable code = insideString
+        let mutable go = true
 
-    ranges
+        while go do
+            match lineTokenizer.ScanToken state with
+            | Some token, next ->
+                state <- next
 
-/// FCC004: the lines of a unit (from its first to its last line) that are not blank and not
-/// comment-only. Lines inside a multi-line string always count. `getLine` returns 1-based lines.
-let lineCount (getLine: int -> string) (fileComments: CommentTrivia list) (u: CodeUnit) =
-    let first, last = u.Range.StartLine, u.Range.EndLine
+                match token.CharClass with
+                | FSharpTokenCharKind.WhiteSpace
+                | FSharpTokenCharKind.LineComment
+                | FSharpTokenCharKind.Comment -> ()
+                | _ -> code <- true
+            | None, next ->
+                state <- next
+                go <- false
 
-    let commentRanges =
-        fileComments
-        |> List.map (fun c ->
-            match c with
-            | CommentTrivia.LineComment r
-            | CommentTrivia.BlockComment r -> r)
-        |> List.filter (fun r -> r.EndLine >= first && r.StartLine <= last)
+        code)
 
-    let strings = stringRanges u
+/// FCC004: the lines of a unit, from its first line (its head) to its last, that hold code
+/// (`isCode` is 1-based; see `codeLines`).
+let lineCount (isCode: int -> bool) (u: CodeUnit) =
+    let mutable count = 0
 
-    let inComment line col =
-        commentRanges
-        |> List.exists (fun r ->
-            (r.StartLine < line || (r.StartLine = line && r.StartColumn <= col))
-            && (r.EndLine > line || (r.EndLine = line && col < r.EndColumn)))
+    for line in u.Range.StartLine .. u.Range.EndLine do
+        if isCode line then
+            count <- count + 1
 
-    let isCode line =
-        if strings.Exists(fun r -> r.StartLine < line && line <= r.EndLine) then
-            true
-        else
-            let text = getLine line
-            let mutable code = false
-            let mutable col = 0
-
-            while not code && col < text.Length do
-                if not (System.Char.IsWhiteSpace text[col]) && not (inComment line col) then
-                    code <- true
-
-                col <- col + 1
-
-            code
-
-    seq { first..last } |> Seq.filter isCode |> Seq.length
+    count
