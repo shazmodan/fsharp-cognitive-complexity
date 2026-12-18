@@ -9,6 +9,7 @@
     <Compile Include="Repo.fs" />
     <Compile Include="UnitsTests.fs" />
     <Compile Include="ComplexityTests.fs" />
+    <Compile Include="DeepTests.fs" />
     <Compile Include="SpecTests.fs" />
     <Compile Include="HelloTests.fs" />
     <Compile Include="Main.fs" />

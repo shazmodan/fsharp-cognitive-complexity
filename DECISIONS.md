@@ -1,19 +1,15 @@
 # Decisions
 
-## ADR-008 — Scoring interpretations and unit details (2026-12-18)
-Context: M1 implements plan §4 and §3 exactly; a few points the plan leaves open had to be decided. They are listed in docs/spec.md ("Interpretation notes") with an example each.
+## ADR-008 — Scoring interpretations, unit details and stack safety (2026-12-18)
+Context: M1 implements plan §3 and §4. Review round 1 found that two first-draft interpretations (unit-level lambdas did not nest; `else⏎if` counted as nested) changed §4, so they were dropped: §4 is followed literally where it is precise. The remaining points are what §4 leaves open; each has an example in docs/spec.md ("Interpretation notes").
 Decision:
-- Chain links: an `else` branch that is directly an `if` is a link when it is `elif` or its `if` is on the `else` line; an `if` on its own line under `else` is nested.
+- Chain links follow the tree shape (§4.2): any `if` directly in an `else` branch is a link, whatever the layout; `else (if …)` is nested. Every lambda nests (§4.4), including a unit's whole body; curried lambdas nest once.
 - Boolean sequences are counted over a maximal `&&`/`||` expression, looking through parentheses; `not (…)` operands start a new expression.
-- Recursion counts every reference to a name of the `let rec` group inside the group's bodies (calls and function values); a non-recursive local binding of the same name shadows it.
-- A lambda that is the whole body of a unit declares its parameters and does not nest (`let h = fun next ctx -> …` scores like `let h next ctx = …`), so handler values are not penalized. Curried lambdas nest once.
+- Recursion counts calls (§4.3), including partial application, not functions passed as values. A local `let`/`let rec` of the same name shadows the group name in its body and the code after it; lambda parameters and pattern variables do not shadow (untyped AST; rare in practice).
 - `when` guards are scored at the nesting level of the case body; conditions and match scrutinees at the current level. Loops inside list/array/sequence expressions count as loops.
-- Units also include `let` bindings in classes (functions and values) and members of records, unions and exceptions; class `do` bindings and module-level `do` are not units. A property's getter and setter are one unit (`Bodies` holds both); `CodeUnit` keeps `Bindings` so FCC003/FCC004 (M3) can be computed from them, instead of the `Params`/`Lines` fields sketched in plan §6.
-Deviation from plan: no (clarifications of §3/§4); the `CodeUnit` shape differs from the §6 sketch.
-
-## ADR-006 — The hello analyzer covers module-level let bindings only (2026-12-18)
-Context: T0.3 says the hello analyzer flags "any binding named `todo`". Its purpose is to prove packaging and CLI loading; the plan's unit of measurement (§5) is the top-level binding or member, and M1 replaces this walker with the real unit extraction, and M2 replaces FCC000 with FCC001.
-Decision: FCC000 flags `todo` bindings declared by module-level `let` (including nested modules and `let rec … and`), by simple name. Local lets, members and pattern bindings such as `let (todo, x)` are not flagged; a unit test pins this. Deviation from plan: yes (T0.3 wording narrowed for a throwaway scaffolding analyzer).
+- Units also include `let` bindings in classes and members of records, unions and exceptions; class `do` and module-level `do` are not units. A property's getter and setter are one unit. `CodeUnit` keeps `Bindings` so FCC003/FCC004 (M3) can be computed from them, instead of the `Params`/`Lines` fields sketched in plan §6.
+- Stack safety (security review M1): statement lists, `elif` chains and boolean chains are walked iteratively; every other recursive step calls `RuntimeHelpers.EnsureSufficientExecutionStack`, and on `InsufficientExecutionStackException` scoring stops with `Score.Incomplete = true` and the contributions found so far. A StackOverflowException would kill the editor.
+Deviation from plan: no for scoring; the `CodeUnit` shape differs from the §6 sketch, and `Score` has an extra `Incomplete` field.
 
 ## ADR-007 — Locked restores from nuget.org only (2026-12-18)
 Context: security review M0: versions are pinned but transitive dependencies are not, and the feed is not mapped.

@@ -19,6 +19,9 @@ type Score =
     {
         Total: int
         Contributions: Contribution list
+        /// The expression was too deeply nested to walk on the available stack; the score covers
+        /// only the part that was walked.
+        Incomplete: bool
     }
 
 /// Constructs whose increment grows with nesting (spec §4.1).
@@ -42,12 +45,13 @@ let private booleanOp (e: SynExpr) =
         | _ -> None
     | _ -> None
 
-/// The else branch continues an if-chain (`elif`, or `else if` with `if` on the `else` line).
-let private isChainLink (outer: SynExprIfThenElseTrivia) (inner: SynExprIfThenElseTrivia) =
-    inner.IsElif
-    || (match outer.ElseKeyword with
-        | Some k -> k.EndLine = inner.IfKeyword.StartLine
-        | None -> false)
+/// The callee of an application, if it is a plain name: `f` in `f x` and `f<int> x`.
+let rec private calleeName (e: SynExpr) =
+    match e with
+    | SynExpr.Ident ident
+    | SynExpr.LongIdent(longDotId = SynLongIdent(id = [ ident ])) -> Some ident
+    | SynExpr.TypeApp(expr = x) -> calleeName x
+    | _ -> None
 
 type private Walker(acc: ResizeArray<Contribution>) =
     member _.Add(construct, increment, range) =
@@ -59,6 +63,9 @@ type private Walker(acc: ResizeArray<Contribution>) =
             }
 
     member w.Visit(recNames: Set<string>, n: int, e: SynExpr) : unit =
+        // Throws InsufficientExecutionStackException (caught by the score functions) instead of
+        // overflowing the stack, which would kill the host process.
+        System.Runtime.CompilerServices.RuntimeHelpers.EnsureSufficientExecutionStack()
         let visit = fun n e -> w.Visit(recNames, n, e)
         let visitOpt = fun n e -> Option.iter (visit n) e
 
@@ -71,7 +78,7 @@ type private Walker(acc: ResizeArray<Contribution>) =
                 w.Add("if", 1 + n, keyword tr.IfKeyword 2)
                 visit n c
                 visit (n + 1) t
-                w.ElseBranch(recNames, n, tr, el)
+                w.ElseBranch(recNames, n, tr.ElseKeyword, el)
             | SynExpr.Match(expr = x; clauses = clauses; trivia = tr) ->
                 w.Add("match", 1 + n, tr.MatchKeyword)
                 visit n x
@@ -135,14 +142,16 @@ type private Walker(acc: ResizeArray<Contribution>) =
                     |> List.choose (fun (SynBinding(headPat = p)) -> bindingName p |> Option.map fst)
                     |> Set.ofList
 
+                // Inside a `let rec` group its names are recursive; after any binding, its names
+                // shadow outer recursive names.
                 let inner =
-                    if lu.IsRecursive then
+                    if lu.IsRecursive && not names.IsEmpty then
                         Set.union recNames names
                     else
                         recNames
-                // A non-recursive binding shadows outer recursive names in what follows.
+
                 let following =
-                    if lu.IsRecursive then
+                    if names.IsEmpty || recNames.IsEmpty then
                         recNames
                     else
                         Set.difference recNames names
@@ -151,10 +160,26 @@ type private Walker(acc: ResizeArray<Contribution>) =
                     w.Visit(inner, (if hasParameters b then n + 1 else n), body)
 
                 w.Visit(following, n, lu.Body)
-            | SynExpr.Ident ident
-            | SynExpr.LongIdent(longDotId = SynLongIdent(id = [ ident ])) ->
-                if recNames.Contains ident.idText then
-                    w.Add("recursion", 1, ident.idRange)
+            | SynExpr.App(funcExpr = f; argExpr = arg) ->
+                match calleeName f with
+                | Some ident when recNames.Contains ident.idText -> w.Add("recursion", 1, ident.idRange)
+                | _ -> ()
+
+                visit n f
+                visit n arg
+            | SynExpr.Sequential _ ->
+                // Statement lists can be long: walk the spine in a loop.
+                let mutable current = e
+                let mutable go = true
+
+                while go do
+                    match current with
+                    | SynExpr.Sequential(expr1 = a; expr2 = b) ->
+                        visit n a
+                        current <- b
+                    | last ->
+                        visit n last
+                        go <- false
             | SynExpr.Paren(expr = x)
             | SynExpr.Typed(expr = x)
             | SynExpr.New(expr = x)
@@ -183,8 +208,6 @@ type private Walker(acc: ResizeArray<Contribution>) =
             | SynExpr.Fixed(expr = x)
             | SynExpr.DebugPoint(innerExpr = x) -> visit n x
             | SynExpr.Quote(operator = a; quotedExpr = b)
-            | SynExpr.App(funcExpr = a; argExpr = b)
-            | SynExpr.Sequential(expr1 = a; expr2 = b)
             | SynExpr.DotSet(targetExpr = a; rhsExpr = b)
             | SynExpr.Set(targetExpr = a; rhsExpr = b)
             | SynExpr.DotIndexedGet(objectExpr = a; indexArgs = b)
@@ -227,6 +250,7 @@ type private Walker(acc: ResizeArray<Contribution>) =
                     match p with
                     | SynInterpolatedStringPart.FillExpr(fillExpr = x) -> visit n x
                     | SynInterpolatedStringPart.String _ -> ()
+            | SynExpr.Ident _
             | SynExpr.Const _
             | SynExpr.Typar _
             | SynExpr.LongIdent _
@@ -234,22 +258,24 @@ type private Walker(acc: ResizeArray<Contribution>) =
             | SynExpr.ImplicitZero _
             | SynExpr.ArbitraryAfterError _ -> ()
 
-    member w.ElseBranch(recNames, n, outer: SynExprIfThenElseTrivia, el: SynExpr option) =
-        match el with
-        | None -> ()
-        | Some(SynExpr.IfThenElse(ifExpr = c; thenExpr = t; elseExpr = next; trivia = tr)) when isChainLink outer tr ->
-            w.Add((if tr.IsElif then "elif" else "else if"), 1, keyword tr.IfKeyword (if tr.IsElif then 4 else 2))
-            w.Visit(recNames, n, c)
-            w.Visit(recNames, n + 1, t)
-            w.ElseBranch(recNames, n, tr, next)
-        | Some e ->
-            let range =
-                match outer.ElseKeyword with
-                | Some k -> k
-                | None -> e.Range
+    /// The rest of an if-chain: any `if` that is directly the else branch is a link (`elif` or
+    /// `else if`, plan §4.2), walked in a loop because chains can be long.
+    member w.ElseBranch(recNames, n, elseKeyword: range option, el: SynExpr option) =
+        let mutable elseKeyword = elseKeyword
+        let mutable current = el
 
-            w.Add("else", 1, range)
-            w.Visit(recNames, n + 1, e)
+        while current.IsSome do
+            match current.Value with
+            | SynExpr.IfThenElse(ifExpr = c; thenExpr = t; elseExpr = next; trivia = tr) ->
+                w.Add((if tr.IsElif then "elif" else "else if"), 1, keyword tr.IfKeyword (if tr.IsElif then 4 else 2))
+                w.Visit(recNames, n, c)
+                w.Visit(recNames, n + 1, t)
+                elseKeyword <- tr.ElseKeyword
+                current <- next
+            | e ->
+                w.Add("else", 1, defaultArg elseKeyword e.Range)
+                w.Visit(recNames, n + 1, e)
+                current <- None
 
     member w.Clauses(recNames, n, clauses: SynMatchClause list) =
         for SynMatchClause(whenExpr = guard; resultExpr = body) in clauses do
@@ -267,18 +293,24 @@ type private Walker(acc: ResizeArray<Contribution>) =
         let ops = ResizeArray<string * range>()
         let operands = ResizeArray<SynExpr>()
 
-        let rec flatten (e: SynExpr) =
-            match booleanOp e with
-            | Some(op, opRange, l, r) ->
-                flatten l
-                ops.Add(op, opRange)
-                flatten r
-            | None ->
-                match e with
-                | SynExpr.Paren(expr = inner) when (booleanOp inner).IsSome -> flatten inner
-                | _ -> operands.Add e
+        // In-order traversal with an explicit stack: operator chains can be very long.
+        let pending = System.Collections.Generic.Stack<Choice<SynExpr, string * range>>()
+        pending.Push(Choice1Of2 e)
 
-        flatten e
+        while pending.Count > 0 do
+            match pending.Pop() with
+            | Choice2Of2 op -> ops.Add op
+            | Choice1Of2 x ->
+                match booleanOp x with
+                | Some(op, opRange, l, r) ->
+                    pending.Push(Choice1Of2 r)
+                    pending.Push(Choice2Of2(op, opRange))
+                    pending.Push(Choice1Of2 l)
+                | None ->
+                    match x with
+                    | SynExpr.Paren(expr = inner) when (booleanOp inner).IsSome -> pending.Push(Choice1Of2 inner)
+                    | _ -> operands.Add x
+
         let mutable previous = ""
 
         for op, range in ops do
@@ -289,7 +321,7 @@ type private Walker(acc: ResizeArray<Contribution>) =
         for x in operands do
             w.Visit(recNames, n, x)
 
-let private finish (acc: ResizeArray<Contribution>) =
+let private finish (acc: ResizeArray<Contribution>) (incomplete: bool) =
     let contributions =
         acc
         |> Seq.sortBy (fun c -> c.Range.StartLine, c.Range.StartColumn)
@@ -298,30 +330,33 @@ let private finish (acc: ResizeArray<Contribution>) =
     {
         Total = contributions |> List.sumBy (fun c -> c.Increment)
         Contributions = contributions
+        Incomplete = incomplete
     }
 
-/// Scores an expression at nesting level 0; `recursiveNames` are the names whose references count
-/// as recursion.
-let scoreExpr (recursiveNames: Set<string>) (e: SynExpr) : Score =
+let private walk (recursiveNames: Set<string>) (bodies: SynExpr list) =
     let acc = ResizeArray()
-    Walker(acc).Visit(recursiveNames, 0, e)
-    finish acc
+    let walker = Walker(acc)
 
-/// The body of a unit as scored: a return-type annotation is ignored, and a lambda that is the whole
-/// body of a unit declares its parameters (`let h = fun next ctx -> …` scores like `let h next ctx = …`).
+    let incomplete =
+        try
+            for body in bodies do
+                walker.Visit(recursiveNames, 0, body)
+
+            false
+        with :? System.InsufficientExecutionStackException ->
+            true
+
+    finish acc incomplete
+
+/// Scores an expression at nesting level 0; calls to `recursiveNames` count as recursion.
+let scoreExpr (recursiveNames: Set<string>) (e: SynExpr) : Score = walk recursiveNames [ e ]
+
+/// The body of a unit as scored: a return-type annotation (`let f x : int = …`) is not part of it.
 let rec private unitBody (e: SynExpr) =
     match e with
     | SynExpr.Typed(expr = x) -> unitBody x
-    | SynExpr.Lambda(parsedData = Some(_, body))
-    | SynExpr.Lambda(body = body) -> body
     | _ -> e
 
 /// Scores a unit: the sum over its bodies (a property's getter and setter count together).
 let scoreUnit (u: CodeUnit) : Score =
-    let acc = ResizeArray()
-    let walker = Walker(acc)
-
-    for body in u.Bodies do
-        walker.Visit(u.RecursiveGroup, 0, unitBody body)
-
-    finish acc
+    walk u.RecursiveGroup (u.Bodies |> List.map unitBody)

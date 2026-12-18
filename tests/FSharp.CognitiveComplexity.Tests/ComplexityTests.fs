@@ -47,12 +47,28 @@ let rec private genExpr (depth: int) : Gen<string> =
                 Gen.map (fun a -> $"(List.map (fun v -> {a}) xs)") sub
                 Gen.map2 (fun a b -> $"(try {a} with _ -> {b})") sub sub
                 Gen.map (fun a -> $"(for i in xs do ignore {a})") sub
+                Gen.map3 (fun c a b -> $"(if {c} then {a} else if {c} then {b} else {a})") genCond sub sub
+                Gen.map2 (fun c a -> $"(while {c} do ignore {a})") genCond sub
+                Gen.map2 (fun a b -> $"(task {{ match! x with | 1 -> return {a} | _ -> return {b} }})") sub sub
+                Gen.map (fun a -> $"(task {{ let! v = x in return {a} }})") sub
+                Gen.map (fun a -> $"(List.map2 (fun v w -> {a}) xs ys)") sub
+                Gen.map (fun a -> $"({{ new System.Object() with member _.ToString() = string {a} }})") sub
             ]
 
 let private genBody = Gen.sized (fun s -> genExpr (min 4 (1 + s / 25)))
 
 let private genRootIf =
     Gen.map3 (fun c a b -> $"if {c} then {a} else {b}") genCond genBody genBody
+
+let private genStage =
+    Gen.elements
+        [
+            "|> g"
+            "|> List.map (fun v -> v)"
+            "|> Seq.filter (fun v -> v > 0)"
+            "|> fun v -> v"
+            "|> h 1 2"
+        ]
 
 let private config =
     { FsCheckConfig.defaultConfig with
@@ -111,9 +127,9 @@ let tests =
                 Expect.equal score.Total 0 "the inner f is a value"
 
             testPropertyWithConfig config "adding a pipeline stage never changes the score"
-            <| Prop.forAll (Arb.fromGen genBody) (fun body ->
+            <| Prop.forAll (Arb.fromGen (Gen.zip genBody genStage)) (fun (body, stage) ->
                 let before = scoreOf $"module M\n\nlet f x = {body} |> g\n"
-                let after = scoreOf $"module M\n\nlet f x = {body} |> g |> List.map (fun v -> v)\n"
+                let after = scoreOf $"module M\n\nlet f x = {body} |> g {stage}\n"
                 before.Total = after.Total)
 
             testPropertyWithConfig config "wrapping a body in task { } never changes the score"

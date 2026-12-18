@@ -13,7 +13,7 @@ Status: in review
 - [ ] M1 — Units and the complexity engine (pure)
   - [x] T1.1 Units (modules, nested/namespaces, lets, members, rec groups, get/set properties)
   - [x] T1.2 Complexity per §4 with contributions (ADR-008)
-  - [x] T1.3 docs/spec.md (57 examples) and SpecTests
+  - [x] T1.3 docs/spec.md (64 examples) and SpecTests
 - [ ] M2 — FCC001 analyzer
 - [ ] M3 — FCC002–FCC004 and configuration
 - [ ] M4 — Calibration
@@ -21,6 +21,8 @@ Status: in review
 - [ ] M6 — Gate runner integration (in agent-gates; needs agent-gates plan 05)
 
 ## Follow-ups (non-blocking review findings, ideas)
+- M2 (security M1): sanitize and truncate unit names when they go into diagnostic messages (backtick names can hold control/bidi characters and newlines); report an info diagnostic when a score is `Incomplete`.
+- M2: remove the FCC000 hello analyzer and `Units.topLevelBindings`/`NamedBinding` (ADR-006), together with their tests, when FCC001 replaces them.
 - Deep-nesting regression test added in M1 (100 nested ifs, 2 000-stage pipeline); the walker recurses per nesting level, bounded by what the FCS parser accepts.
 - Integration test helper resolves `dotnet` from PATH and reads output after the exit wait (security M0, low risk in tests).
 

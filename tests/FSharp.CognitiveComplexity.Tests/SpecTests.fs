@@ -20,7 +20,8 @@ let private knownKeys = set [ "FCC001"; "unit" ]
 let private examplePattern =
     Regex(
         @"^<!-- expect: (?<keys>[^\n]*?) -->\n```fsharp\n(?<code>.*?)\n```",
-        RegexOptions.Multiline ||| RegexOptions.Singleline
+        RegexOptions.Multiline ||| RegexOptions.Singleline,
+        System.TimeSpan.FromSeconds 5.0
     )
 
 /// Parses the examples of a spec document (line endings normalized to LF).

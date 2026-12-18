@@ -31,7 +31,7 @@ Let **N** be the nesting level; it starts at 0 in the body of a unit.
 ### Hybrid increments: +1 (no nesting penalty)
 | Construct | Notes |
 |---|---|
-| `elif` / `else if` | A link of the chain, not a nested `if`. |
+| `elif` / `else if` | Any `if` that is directly the `else` branch is a link of the chain, not a nested `if`, however it is laid out. |
 | `else` | The final `else` of an `if` chain. |
 
 ### Fundamental increments: +1 (no nesting penalty)
@@ -39,7 +39,7 @@ Let **N** be the nesting level; it starts at 0 in the body of a unit.
 |---|---|
 | Boolean operator sequences | +1 per run of the same operator (`&&` or `\|\|`), +1 again each time the operator changes. `not` costs 0. |
 | `when` guard | +1 per guard. |
-| Recursion | +1 per reference to a `let rec` binding from inside its own group's bodies. |
+| Recursion | +1 per call (application) of a `let rec` binding from inside its own group's bodies. |
 
 ### Nesting level increases (no increment by itself)
 N increases by 1 inside: branches of `if`/`elif`/`else`; match case bodies (and `when` guards);
@@ -55,17 +55,24 @@ current level).
 
 ## Interpretation notes (ADR-008)
 
-- **Chain links.** An `else` branch that is directly an `if` continues the chain when it is an
-  `elif`, or when its `if` keyword is on the same line as the `else`. An `if` on its own line
-  under `else` is a nested `if` that starts a new chain.
+These follow plan §4 literally where it is precise, and decide what it leaves open.
+
+- **Chain links** depend on the shape of the tree, not on layout: `elif`, `else if` and an `if`
+  on its own line directly under `else` are all links. Parentheses (`else (if …)`) make a
+  nested `if`.
+- **Lambdas always nest**, including a lambda that is the whole body of a unit
+  (`let h = fun next ctx -> …` costs one level more than `let h next ctx = …`). Curried lambdas
+  (`fun a b -> …`) nest once.
 - **Boolean sequences** are taken over a maximal `&&`/`||` expression, looking through
   parentheses; operands such as `not (…)` start a new expression.
-- **Recursion** counts every reference to a name of the group (calls, and passing the function
-  as a value). A non-recursive binding of the same name inside the body shadows it.
-- **Unit-level lambdas.** A lambda that is the whole body of a unit declares the unit's
-  parameters and does not nest: `let h = fun next ctx -> …` scores like `let h next ctx = …`.
-- **Inner functions** nest their body; inner values (no parameters) do not. Curried lambdas
-  (`fun a b -> …`) nest once.
+- **Recursion** counts calls only, including partial application (`walk f`); passing the
+  function as a value (`List.iter loop xs`) does not count. A local `let` (recursive or not)
+  of the same name shadows the outer name in its own body and in the code after it. Lambda
+  parameters and pattern variables do not shadow.
+- **Inner functions** nest their body; inner values (no parameters) do not.
+- **Too deep to score.** If an expression is nested too deeply to walk on the available stack,
+  scoring stops and the score is marked incomplete instead of crashing the host. Long statement
+  lists, `elif` chains and `&&`/`||` chains are walked without recursion.
 
 ## Examples
 
@@ -164,15 +171,26 @@ let size n =
 let pick x = if x = 1 then "a" else if x = 2 then "b" else "c"
 ```
 
-A genuinely nested `if` (its own line under `else`) starts a new chain at nesting 1:
+An `if` on its own line directly under `else` is still a link of the chain:
 
-<!-- expect: FCC001=5 -->
+<!-- expect: FCC001=3 -->
 ```fsharp
 let pick2 x =
     if x = 1 then
         "a"
     else
         if x = 2 then "b" else "c"
+```
+
+Parentheses make a genuinely nested `if`, which starts a new chain at nesting 1:
+
+<!-- expect: FCC001=5 -->
+```fsharp
+let pick3 x =
+    if x = 1 then
+        "a"
+    else
+        (if x = 2 then "b" else "c")
 ```
 
 <!-- expect: FCC001=5 -->
@@ -392,6 +410,36 @@ and isOdd n =
 let rec walk f xs = xs |> List.iter (walk f)
 ```
 
+A call inside a lambda is still a call:
+
+<!-- expect: FCC001=1 -->
+```fsharp
+let rec visitAll (nodes: Node list) = nodes |> List.iter (fun n -> visitAll n.Children)
+```
+
+Passing the function as a value is not a call:
+
+<!-- expect: FCC001=0 -->
+```fsharp
+let rec loop xs = List.iter loop xs
+```
+
+A local binding shadows the recursive name:
+
+<!-- expect: FCC001=0 -->
+```fsharp
+let rec count x =
+    let count = fun y -> y + 1
+    count x
+```
+
+<!-- expect: FCC001=4 -->
+```fsharp
+let rec outer x =
+    let rec outer y = if y > 0 then outer (y - 1) else 0
+    outer x
+```
+
 ### Inner functions and lambdas
 
 <!-- expect: FCC001=3 -->
@@ -422,7 +470,9 @@ let g xs = xs |> List.map (fun x -> if x > 0 then x else -x)
 let pairs xs = xs |> List.collect (fun a b -> if a > b then [ a ] else [])
 ```
 
-<!-- expect: FCC001=2 -->
+A lambda nests even when it is the whole body of a unit:
+
+<!-- expect: FCC001=3 -->
 ```fsharp
 let handler =
     fun next ctx ->
@@ -441,6 +491,22 @@ let lengths xs = xs |> List.map _.Length |> List.filter (fun n -> n > 0 && n < 1
 let comparer =
     { new System.Collections.Generic.IComparer<int> with
         member _.Compare(a, b) = if a < b then -1 else 1 }
+```
+
+<!-- expect: FCC001=6 -->
+```fsharp
+let resource (log: string -> unit) =
+    { new System.Object() with
+        member _.ToString() = if verbose then "resource" else "r"
+      interface System.IDisposable with
+        member _.Dispose() = if disposed then () else log "dispose" }
+```
+
+<!-- expect: FCC001=1 -->
+```fsharp
+let widget x =
+    { new Base(match x with Some v -> v | None -> 0) with
+        member _.Draw() = () }
 ```
 
 <!-- expect: FCC001=3 unit=TokenService.Validate -->
