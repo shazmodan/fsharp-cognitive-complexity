@@ -1,0 +1,2 @@
+# Fixtures are test data: their exact layout (line numbers, ranges) is asserted by tests.
+tests/fixtures/

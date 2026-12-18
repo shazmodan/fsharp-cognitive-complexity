@@ -2,10 +2,69 @@
 module FSharp.CognitiveComplexity.Analyzers.Analyzers
 
 open FSharp.Analyzers.SDK
+open FSharp.Compiler.Syntax
+open FSharp.Compiler.Text
 open FSharp.CognitiveComplexity
 
-/// Messages for the M0 "hello" analyzer: one per top-level binding named `todo`.
-let helloMessages (input: FSharp.Compiler.Syntax.ParsedInput) : Message list =
+/// Default FCC001 limit: a unit scoring above it is reported (plan §3).
+[<Literal>]
+let DefaultFcc001Limit = 15
+
+[<Literal>]
+let private Fcc001HelpUri =
+    "https://github.com/shazmodan/fsharp-cognitive-complexity/blob/main/docs/rules/FCC001.md"
+
+let private warning code message range =
+    {
+        Type = "Cognitive complexity"
+        Message = message
+        Code = code
+        Severity = Severity.Warning
+        Range = range
+        Fixes = []
+    }
+
+/// FCC001 messages for units: one per unit above `limit`, at the unit's name, and one per unit that
+/// could not be scored completely (an incomplete score never passes).
+let fcc001ForUnits (limit: int) (units: Units.CodeUnit list) : Message list =
+    units
+    |> List.choose (fun u ->
+        let score = Complexity.scoreUnit u
+
+        if score.Incomplete then
+            Some(warning "FCC001" (Messages.fcc001Incomplete u.Name score limit) u.NameRange)
+        elif score.Total > limit then
+            Some(warning "FCC001" (Messages.fcc001 u.Name score limit) u.NameRange)
+        else
+            None)
+
+/// FCC001 messages for a parse tree.
+let fcc001Messages (limit: int) (input: ParsedInput) : Message list =
+    match
+        (try
+            Ok(Units.units input)
+         with :? System.InsufficientExecutionStackException ->
+             Error())
+    with
+    | Ok units -> fcc001ForUnits limit units
+    | Error() ->
+        [
+            warning "FCC001" Messages.fcc001FileTooDeep (Range.mkFirstLineOfFile input.FileName)
+        ]
+
+/// CLI entry point of FCC001.
+[<CliAnalyzer("FccCognitiveComplexity", "Cognitive complexity of a unit (FCC001)", Fcc001HelpUri)>]
+let fcc001Cli: Analyzer<CliContext> =
+    fun ctx -> async { return fcc001Messages DefaultFcc001Limit ctx.ParseFileResults.ParseTree }
+
+/// Editor entry point of FCC001: the same function on the same parse tree.
+[<EditorAnalyzer("FccCognitiveComplexity", "Cognitive complexity of a unit (FCC001)", Fcc001HelpUri)>]
+let fcc001Editor: Analyzer<EditorContext> =
+    fun ctx -> async { return fcc001Messages DefaultFcc001Limit ctx.ParseFileResults.ParseTree }
+
+/// Messages for the M0 "hello" analyzer: one per top-level binding named `todo` (scaffolding,
+/// ADR-006).
+let helloMessages (input: ParsedInput) : Message list =
     Units.topLevelBindings input
     |> List.filter (fun b -> b.Name = "todo")
     |> List.map (fun b ->
