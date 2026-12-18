@@ -1,8 +1,8 @@
 # Progress — fsharp-cognitive-complexity
 
 ## Current
-Milestone: M4 — Calibration (branch feature/m4-calibration)
-Status: in review
+Milestone: M5 — Packaging, docs, release prep
+Status: not started
 
 ## Milestones
 - [x] M0 — Scaffolding and SDK spike (merged; reviewer approved in round 2, security approved in round 1)
@@ -22,7 +22,7 @@ Status: in review
   - [x] T3.1 MatchNesting, parameter counting, line counting
   - [x] T3.2 One analyzer for FCC001–FCC004 (ADR-010)
   - [x] T3.3 fcc.json: strict, bounded, cached; per-rule enable and limit
-- [ ] M4 — Calibration
+- [x] M4 — Calibration (merged; reviewer approved in round 3, security in round 2)
   - [x] T4.1 scripts/calibrate.fsx + scripts/Calibrate; docs/calibration.md (443 files, 9 208 units)
   - [x] T4.2 Blinded judgement of 30 stratified pairs: 90 % agreement
   - [x] T4.3 Not needed (agreement ≥ 70 %)
