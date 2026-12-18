@@ -14,6 +14,9 @@
     <Compile Include="MessagesTests.fs" />
     <Compile Include="Contexts.fs" />
     <Compile Include="Fcc001Tests.fs" />
+    <Compile Include="MetricsTests.fs" />
+    <Compile Include="ConfigTests.fs" />
+    <Compile Include="RulesTests.fs" />
     <Compile Include="HelloTests.fs" />
     <Compile Include="Main.fs" />
   </ItemGroup>

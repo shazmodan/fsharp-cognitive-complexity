@@ -82,3 +82,23 @@ let fcc001Failed (exceptionType: string) =
 /// FCC001 for a file whose declarations are nested too deeply to find its units.
 let fcc001FileTooDeep =
     "Cognitive complexity could not be computed: declarations are nested too deeply"
+
+/// FCC002: `Match nesting depth in '<name>' is <value> (limit <limit>) at line <l>`
+let fcc002 (name: string) (depth: int) (limit: int) (line: int) =
+    $"Match nesting depth in '{displayName name}' is {depth} (limit {limit}) at line {line}"
+
+/// FCC003: `'<name>' has <value> parameters (limit <limit>); consider grouping them in a record`
+let fcc003 (name: string) (count: int) (limit: int) =
+    $"'{displayName name}' has {count} parameters (limit {limit}); consider grouping them in a record"
+
+/// FCC004: `'<name>' is <value> lines long (limit <limit>)`
+let fcc004 (name: string) (lines: int) (limit: int) =
+    $"'{displayName name}' is {lines} lines long (limit {limit})"
+
+/// Info for a rejected `fcc.json` (the reason may quote keys from the file, so it is sanitized).
+let configInvalid (path: string) (reason: string) =
+    let shown (s: string) =
+        let d = displayName s
+        if d.Length > 0 then d else "?"
+
+    $"Invalid {Config.FileName} ({shown path}): {shown reason}; using default settings"

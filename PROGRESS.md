@@ -1,7 +1,7 @@
 # Progress — fsharp-cognitive-complexity
 
 ## Current
-Milestone: M3 — FCC002–FCC004 and configuration
+Milestone: M4 — Calibration
 Status: not started
 
 ## Milestones
@@ -18,12 +18,18 @@ Status: not started
   - [x] T2.1 CLI + editor analyzers (one pure function; same-diagnostics test with real contexts)
   - [x] T2.2 Messages per §5 with top contributors; §8 pattern tests (ADR-009)
   - [x] T2.3 docs/rules/FCC001.md
-- [ ] M3 — FCC002–FCC004 and configuration
+- [x] M3 — FCC002–FCC004 and configuration (merged; reviewer and security approved in round 2)
+  - [x] T3.1 MatchNesting, parameter counting, line counting
+  - [x] T3.2 One analyzer for FCC001–FCC004 (ADR-010)
+  - [x] T3.3 fcc.json: strict, bounded, cached; per-rule enable and limit
 - [ ] M4 — Calibration
-- [ ] M5 — Packaging, docs, release prep
+- [ ] M5 — Packaging, docs, release prep (rule docs for FCC002–FCC004 still to write)
 - [ ] M6 — Gate runner integration (in agent-gates; needs agent-gates plan 05)
 
 ## Follow-ups (non-blocking review findings, ideas)
+- For agent-gates plan 05 / M6: a PR can loosen its own gate by editing `fcc.json`; the gate runner should read configuration from the base branch or flag `fcc.json` changes (security M3, ADR-010).
+- Security M3 (accepted, optional): resolve the real path of fcc.json instead of checking links per directory.
+- The symlink rejection test can only create a link where the OS allows it (Linux CI; Windows needs a privilege), so it is effectively Linux-only.
 - Scoring runs on the analyzer host's thread; the stack guards make deep input report an incomplete score instead of overflowing (ADR-008, ADR-009).
 - [ ] NEEDS OWNER APPROVAL before release (M5): remove the FCC000 hello analyzer, `Units.topLevelBindings`/`NamedBinding` and their tests (ADR-006, ADR-009). Deleting tests needs approval, so they stay for now.
 - Deep-nesting regression test added in M1 (100 nested ifs, 2 000-stage pipeline); the walker recurses per nesting level, bounded by what the FCS parser accepts.
