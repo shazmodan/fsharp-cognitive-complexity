@@ -1,8 +1,8 @@
 # Progress — fsharp-cognitive-complexity
 
 ## Current
-Milestone: M1 — Units and the complexity engine (pure) (branch feature/m1-units-complexity-engine)
-Status: approved (reviewer round 2, security round 2); merging
+Milestone: M2 — FCC001 analyzer
+Status: not started
 
 ## Milestones
 - [x] M0 — Scaffolding and SDK spike (merged; reviewer approved in round 2, security approved in round 1)
@@ -10,7 +10,7 @@ Status: approved (reviewer round 2, security round 2); merging
   - [x] T0.2 Spike (ADR-001..ADR-005)
   - [x] T0.3 Hello analyzer, packaged, loaded by the CLI in an integration test
 ## placeholder
-- [ ] M1 — Units and the complexity engine (pure)
+- [x] M1 — Units and the complexity engine (pure) (merged; reviewer and security approved in round 2)
   - [x] T1.1 Units (modules, nested/namespaces, lets, members, rec groups, get/set properties)
   - [x] T1.2 Complexity per §4 with contributions (ADR-008)
   - [x] T1.3 docs/spec.md (64 examples) and SpecTests
