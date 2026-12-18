@@ -1,11 +1,11 @@
 # Progress — fsharp-cognitive-complexity
 
 ## Current
-Milestone: M0 — Scaffolding and SDK spike (branch feature/m0-scaffolding-sdk-spike)
-Status: in review
+Milestone: M1 — Units and the complexity engine (pure)
+Status: not started
 
 ## Milestones
-- [ ] M0 — Scaffolding and SDK spike
+- [x] M0 — Scaffolding and SDK spike (merged; reviewer approved in round 2, security approved in round 1)
   - [x] T0.1 Repo, CI, Fantomas, docs, agents
   - [x] T0.2 Spike (ADR-001..ADR-005)
   - [x] T0.3 Hello analyzer, packaged, loaded by the CLI in an integration test
