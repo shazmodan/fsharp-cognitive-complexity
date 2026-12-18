@@ -18,18 +18,25 @@ let tests =
                 try
                     let nupkg, analyzers = packAnalyzer temp
 
-                    // Package layout: analyzer + its library, nothing under lib/.
-                    let entries =
+                    // Package layout (ADR-003): exactly the analyzer and its library under analyzers/,
+                    // nothing under lib/, and no package dependencies.
+                    let entries, nuspec =
                         use zip = Compression.ZipFile.OpenRead nupkg
-                        zip.Entries |> Seq.map (fun e -> e.FullName) |> List.ofSeq
+                        let names = zip.Entries |> Seq.map (fun e -> e.FullName) |> List.ofSeq
+                        let spec = zip.Entries |> Seq.find (fun e -> e.FullName.EndsWith ".nuspec")
+                        use reader = new StreamReader(spec.Open())
+                        names, reader.ReadToEnd()
 
-                    Expect.contains
-                        entries
-                        "analyzers/dotnet/fs/FSharp.CognitiveComplexity.Analyzers.dll"
-                        "analyzer dll"
+                    Expect.equal
+                        (entries |> List.filter (fun e -> e.StartsWith "analyzers/") |> List.sort)
+                        [
+                            "analyzers/dotnet/fs/FSharp.CognitiveComplexity.Analyzers.dll"
+                            "analyzers/dotnet/fs/FSharp.CognitiveComplexity.dll"
+                        ]
+                        "analyzer assets"
 
-                    Expect.contains entries "analyzers/dotnet/fs/FSharp.CognitiveComplexity.dll" "library dll"
                     Expect.isFalse (entries |> List.exists (fun e -> e.StartsWith "lib/")) "no lib assets"
+                    Expect.isFalse (nuspec.Contains "<dependency") $"no package dependencies: {nuspec}"
 
                     let fixture = Path.Combine(root, "tests", "fixtures", "Hello", "Hello.fsproj")
                     let code, out, err = run root "dotnet" [ "restore"; fixture ]
@@ -53,7 +60,8 @@ let tests =
                                 "d"
                             ]
 
-                    Expect.isTrue (code = 0 || code = 1) $"fsharp-analyzers exit {code}: {out} {err}"
+                    // The CLI exits 0 when analyzers report only warnings (it fails only on errors or analyzer crashes).
+                    Expect.equal code 0 $"fsharp-analyzers exit {code}: {out} {err}"
                     Expect.isTrue (File.Exists sarif) $"SARIF written: {out} {err}"
 
                     use doc = JsonDocument.Parse(File.ReadAllText sarif)
@@ -68,11 +76,20 @@ let tests =
                     | [ r ] ->
                         Expect.equal (r.GetProperty("ruleId").GetString()) "FCC000" "rule"
 
-                        let region =
-                            r.GetProperty("locations").[0].GetProperty("physicalLocation").GetProperty("region")
+                        let location = r.GetProperty("locations").[0].GetProperty("physicalLocation")
+                        let region = location.GetProperty("region")
 
-                        Expect.equal (region.GetProperty("startLine").GetInt32()) 5 "line"
-                        Expect.equal (region.GetProperty("startColumn").GetInt32()) 5 "column (1-based)"
+                        Expect.equal
+                            (location.GetProperty("artifactLocation").GetProperty("uri").GetString())
+                            "tests/fixtures/Hello/Library.fs"
+                            "uri"
+
+                        let get (name: string) = region.GetProperty(name).GetInt32()
+
+                        Expect.equal
+                            (get "startLine", get "startColumn", get "endLine", get "endColumn")
+                            (5, 5, 5, 9)
+                            "region of `todo` (1-based columns)"
                     | other -> failtestf "expected exactly one result, got %d: %s" other.Length (File.ReadAllText sarif)
                 finally
                     cleanup temp

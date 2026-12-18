@@ -1,5 +1,13 @@
 # Decisions
 
+## ADR-006 — The hello analyzer covers module-level let bindings only (2026-12-18)
+Context: T0.3 says the hello analyzer flags "any binding named `todo`". Its purpose is to prove packaging and CLI loading; the plan's unit of measurement (§5) is the top-level binding or member, and M1 replaces this walker with the real unit extraction, and M2 replaces FCC000 with FCC001.
+Decision: FCC000 flags `todo` bindings declared by module-level `let` (including nested modules and `let rec … and`), by simple name. Local lets, members and pattern bindings such as `let (todo, x)` are not flagged; a unit test pins this. Deviation from plan: yes (T0.3 wording narrowed for a throwaway scaffolding analyzer).
+
+## ADR-007 — Locked restores from nuget.org only (2026-12-18)
+Context: security review M0: versions are pinned but transitive dependencies are not, and the feed is not mapped.
+Decision: `RestorePackagesWithLockFile` with committed `packages.lock.json`, `RestoreLockedMode` in CI, and a `nuget.config` that clears sources and maps all packages to nuget.org. Fixtures under `tests/fixtures` do not inherit repository build settings (they stand in for user projects). Deviation from plan: no.
+
 ## ADR-005 — Plan 02 starts while agent-gates plan 01 is blocked (2026-12-18)
 Context: 00 §0 orders the plans 01 → 05 → 02 → 03 → 04. Agent-gates plan 01 M1 is complete but blocked on a human decision (review-round limit reached with a final finding fixed but unconfirmed). Plan 05 needs plan 01 merged; plan 02 needs agent-gates only for its integration milestone M6.
 Decision: work on plan 02 M0–M5 in this separate repository meanwhile; M6 waits for agent-gates plan 05. Consequences: no code dependency on agent-gates until M6. Deviation from plan: yes (00 §0 build order).

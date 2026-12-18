@@ -31,4 +31,33 @@ let tests =
                         (5, 4, 8)
                         "name range (0-based columns)"
                 | other -> failtestf "%A" other
+
+            testCase "the range is the same with CRLF line endings"
+            <| fun () ->
+                let tree = parse "module M\r\n\r\nlet greeting = \"hi\"\r\n\r\nlet todo () = 42\r\n"
+
+                match Analyzers.helloMessages tree with
+                | [ m ] ->
+                    Expect.equal
+                        (m.Range.StartLine, m.Range.StartColumn, m.Range.EndLine, m.Range.EndColumn)
+                        (5, 4, 5, 8)
+                        "name range"
+                | other -> failtestf "%A" other
+
+            testCase "let rec ... and todo at module level is flagged"
+            <| fun () ->
+                let tree = parse "module M\n\nlet rec f () = todo ()\nand todo () = f ()\n"
+
+                Expect.equal
+                    (Analyzers.helloMessages tree |> List.map (fun m -> m.Range.StartLine))
+                    [ 4 ]
+                    "one message, on the and-binding"
+
+            // ADR-006: the hello analyzer only looks at module-level let bindings.
+            testCase "local lets, members and tuple patterns are out of scope (ADR-006)"
+            <| fun () ->
+                let source =
+                    "module M\n\nlet f () =\n    let todo = 1\n    todo\n\nlet (todo, x) = (1, 2)\n\ntype T() =\n    member _.todo = 1\n"
+
+                Expect.isEmpty (Analyzers.helloMessages (parse source)) "no messages"
         ]
