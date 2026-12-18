@@ -6,11 +6,17 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Parse.fs" />
+    <Compile Include="Repo.fs" />
+    <Compile Include="UnitsTests.fs" />
+    <Compile Include="ComplexityTests.fs" />
+    <Compile Include="DeepTests.fs" />
+    <Compile Include="SpecTests.fs" />
     <Compile Include="HelloTests.fs" />
     <Compile Include="Main.fs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Expecto" />
+    <PackageReference Include="Expecto.FsCheck" />
     <PackageReference Include="YoloDev.Expecto.TestSdk" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
   </ItemGroup>
