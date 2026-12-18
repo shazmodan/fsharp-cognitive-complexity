@@ -1,0 +1,16 @@
+<Project>
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- FSharp.Analyzers.SDK 0.43.1 pins FCS 43.13.404 and FSharp.Core 10.1.404 exactly (ADR-002). -->
+    <PackageVersion Include="FSharp.Core" Version="10.1.404" />
+    <PackageVersion Include="FSharp.Compiler.Service" Version="43.13.404" />
+    <PackageVersion Include="FSharp.Analyzers.SDK" Version="0.43.1" />
+    <PackageVersion Include="MinVer" Version="8.0.0" />
+    <PackageVersion Include="Expecto" Version="10.2.3" />
+    <PackageVersion Include="Expecto.FsCheck" Version="10.2.3" />
+    <PackageVersion Include="YoloDev.Expecto.TestSdk" Version="0.16.1" />
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+  </ItemGroup>
+</Project>
