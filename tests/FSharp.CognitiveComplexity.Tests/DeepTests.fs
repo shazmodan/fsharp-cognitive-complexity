@@ -98,4 +98,19 @@ let tests =
                     Expect.isTrue score.Incomplete "incomplete"
                     Expect.equal score.Total 1 "the match was counted"
                 | other -> failtestf "unexpected shape %A" other
+
+            testCase "scoreUnit reports an incomplete score for a too-deep unit body"
+            <| fun () ->
+                let u = Units.units (parse "module M\n\nlet f x = g x\n") |> List.head
+
+                match List.head u.Bodies with
+                | SynExpr.App(flag, isInfix, g, x, r) ->
+                    let mutable e = g
+
+                    for _ in 1..size do
+                        e <- SynExpr.App(flag, isInfix, e, x, r)
+
+                    let score = Complexity.scoreUnit { u with Bodies = [ e ] }
+                    Expect.isTrue score.Incomplete "incomplete"
+                | other -> failtestf "unexpected shape %A" other
         ]

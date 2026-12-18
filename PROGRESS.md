@@ -2,7 +2,7 @@
 
 ## Current
 Milestone: M1 — Units and the complexity engine (pure) (branch feature/m1-units-complexity-engine)
-Status: in review
+Status: approved (reviewer round 2, security round 2); merging
 
 ## Milestones
 - [x] M0 — Scaffolding and SDK spike (merged; reviewer approved in round 2, security approved in round 1)
@@ -21,7 +21,8 @@ Status: in review
 - [ ] M6 — Gate runner integration (in agent-gates; needs agent-gates plan 05)
 
 ## Follow-ups (non-blocking review findings, ideas)
-- M2 (security M1): sanitize and truncate unit names when they go into diagnostic messages (backtick names can hold control/bidi characters and newlines); report an info diagnostic when a score is `Incomplete`.
+- M2 (security M1): sanitize and truncate unit names when they go into diagnostic messages (backtick names can hold control/bidi characters and newlines); report a diagnostic when a score is `Incomplete` and never treat an incomplete score as passing (security M1 round 2).
+- M2: unit discovery in Units.fs (`declUnits`, `memberParts`, `bindingName`) recurses without a stack guard; its depth is bounded by what the FCS parser accepts. Add the guard (or catch) at the analyzer boundary, and document that scoring runs on the host's thread (review M1 round 2).
 - M2: remove the FCC000 hello analyzer and `Units.topLevelBindings`/`NamedBinding` (ADR-006), together with their tests, when FCC001 replaces them.
 - Deep-nesting regression test added in M1 (100 nested ifs, 2 000-stage pipeline); the walker recurses per nesting level, bounded by what the FCS parser accepts.
 - Integration test helper resolves `dotnet` from PATH and reads output after the exit wait (security M0, low risk in tests).
