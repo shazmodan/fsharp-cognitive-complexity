@@ -23,14 +23,17 @@ let rec private findUp (dir: DirectoryInfo) =
 /// The repository root (the directory holding the solution).
 let repoRoot = lazy (findUp (DirectoryInfo AppContext.BaseDirectory))
 
-/// Runs a program without a shell; returns (exit code, stdout, stderr).
-let run (workDir: string) (fileName: string) (args: string list) =
+/// Runs a program without a shell, with extra environment variables; returns (exit code, stdout, stderr).
+let runWith (env: (string * string) list) (workDir: string) (fileName: string) (args: string list) =
     let psi =
         ProcessStartInfo(fileName, WorkingDirectory = workDir, UseShellExecute = false)
 
     psi.RedirectStandardOutput <- true
     psi.RedirectStandardError <- true
     psi.Environment["DOTNET_CLI_TELEMETRY_OPTOUT"] <- "1"
+
+    for k, v in env do
+        psi.Environment[k] <- v
 
     for a in args do
         psi.ArgumentList.Add a
@@ -44,6 +47,9 @@ let run (workDir: string) (fileName: string) (args: string list) =
         failwithf "%s timed out" fileName
 
     p.ExitCode, out.Result, err.Result
+
+/// Runs a program without a shell; returns (exit code, stdout, stderr).
+let run workDir fileName args = runWith [] workDir fileName args
 
 /// A temporary directory, deleted by `cleanup`.
 let tempDir (prefix: string) =

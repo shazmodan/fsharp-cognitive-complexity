@@ -1,5 +1,14 @@
 # Decisions
 
+## ADR-012 — Release preparation (2026-12-18)
+Context: plan M5.
+Decision:
+- The README documents installing from a locally packed folder: the package is not published (the shared workflow forbids `dotnet nuget push`), so "install" means `dotnet pack` plus a package source. Its JSON snippets are checked by a unit test (every block parses; every `fcc.json` block is accepted by `Config.parse`) and its `dotnet` commands by an integration test (every flag appears in that command's `--help`; an unknown command fails the test).
+- The clean-machine test runs in CI as an integration test: an empty `NUGET_PACKAGES`, a fresh project outside the repository whose `nuget.config` has only the local feed (mapped to this package) and nuget.org, a restore, and the `fsharp-analyzers` CLI on the installed `analyzers/dotnet/fs` folder with `--report` SARIF, expecting exactly one FCC001.
+- Compatibility (T5.2) is a table in the README: 0.1.0 ↔ FSharp.Analyzers.SDK 0.43.1 ↔ `fsharp-analyzers` 0.43.1 ↔ FCS 43.13.404 ↔ .NET 10 (ADR-002).
+- T5.3 (tag `v0.1.0`) waits for the owner: the package still contains the FCC000 hello analyzer, whose removal needs the owner's approval (PROGRESS follow-up). Tagging a release that flags every `todo` binding would ship a placeholder.
+Deviation from plan: T5.3 is held, as above.
+
 ## ADR-011 — Calibration method and outcome (2026-12-18)
 Context: plan M4 (T4.1–T4.4).
 Decision:

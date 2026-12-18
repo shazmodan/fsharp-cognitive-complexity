@@ -156,4 +156,138 @@ let tests =
                     | other -> failtestf "expected exactly one result, got %d: %s" other.Length (File.ReadAllText sarif)
                 finally
                     cleanup temp
+
+            testCase
+                "clean machine: the package installs from a local feed into a fresh project and reports FCC001 with SARIF"
+            <| fun () ->
+                let root = repoRoot.Value
+                let temp = tempDir "fcc-clean"
+
+                try
+                    let nupkg, _ = packedAnalyzer.Value
+                    let feed = Path.GetDirectoryName nupkg
+                    let id = "FSharp.CognitiveComplexity.Analyzers"
+                    let version = Path.GetFileNameWithoutExtension(nupkg).Substring(id.Length + 1)
+                    let project = Path.Combine(temp, "Fresh")
+                    let packages = Path.Combine(temp, "packages")
+                    Directory.CreateDirectory project |> ignore
+
+                    // An empty package cache and only two sources: the local feed and nuget.org.
+                    File.WriteAllText(
+                        Path.Combine(temp, "nuget.config"),
+                        $"""<?xml version="1.0" encoding="utf-8"?>
+<configuration>
+  <packageSources>
+    <clear />
+    <add key="local" value="{feed}" />
+    <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
+  </packageSources>
+  <packageSourceMapping>
+    <packageSource key="local"><package pattern="{id}" /></packageSource>
+    <packageSource key="nuget.org"><package pattern="*" /></packageSource>
+  </packageSourceMapping>
+</configuration>
+"""
+                    )
+
+                    File.WriteAllText(
+                        Path.Combine(project, "Fresh.fsproj"),
+                        $"""<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup>
+  <ItemGroup><Compile Include="Library.fs" /></ItemGroup>
+  <ItemGroup><PackageReference Include="{id}" Version="{version}" PrivateAssets="all" /></ItemGroup>
+</Project>
+"""
+                    )
+
+                    File.Copy(
+                        Path.Combine(root, "tests", "fixtures", "Complexity", "Library.fs"),
+                        Path.Combine(project, "Library.fs")
+                    )
+
+                    let env = [ "NUGET_PACKAGES", packages ]
+                    let fsproj = Path.Combine(project, "Fresh.fsproj")
+                    let code, out, err = runWith env project "dotnet" [ "restore"; fsproj ]
+                    Expect.equal code 0 $"restore: {out} {err}"
+
+                    let analyzers =
+                        Path.Combine(
+                            packages,
+                            id.ToLowerInvariant(),
+                            version.ToLowerInvariant(),
+                            "analyzers",
+                            "dotnet",
+                            "fs"
+                        )
+
+                    Expect.isTrue (Directory.Exists analyzers) $"installed analyzer folder {analyzers}"
+                    let sarif = Path.Combine(temp, "fresh.sarif")
+
+                    let code, out, err =
+                        runWith
+                            env
+                            root
+                            "dotnet"
+                            [
+                                "fsharp-analyzers"
+                                "--project"
+                                fsproj
+                                "--analyzers-path"
+                                analyzers
+                                "--report"
+                                sarif
+                            ]
+
+                    Expect.equal code 0 $"fsharp-analyzers exit {code}: {out} {err}"
+                    use doc = JsonDocument.Parse(File.ReadAllText sarif)
+
+                    let rules =
+                        [
+                            for run in doc.RootElement.GetProperty("runs").EnumerateArray() do
+                                for r in run.GetProperty("results").EnumerateArray() ->
+                                    r.GetProperty("ruleId").GetString()
+                        ]
+
+                    Expect.equal rules [ "FCC001" ] $"one FCC001 for f7: {File.ReadAllText sarif}"
+                finally
+                    cleanup temp
+
+            testCase "every flag in the README's commands exists"
+            <| fun () ->
+                let root = repoRoot.Value
+
+                let text = File.ReadAllText(Path.Combine(root, "README.md")).Replace("\r\n", "\n")
+
+                let commands =
+                    Regex.Matches(text, "```bash\n(.*?)\n```", RegexOptions.Singleline)
+                    |> Seq.collect (fun m -> m.Groups[1].Value.Split('\n'))
+                    |> Seq.map (fun l -> l.Trim())
+                    |> Seq.filter (fun l -> l.StartsWith "dotnet ")
+                    |> List.ofSeq
+
+                Expect.isNonEmpty commands "README commands"
+
+                // The command each line runs, as far as `--help` needs it.
+                let known =
+                    [ "fsharp-analyzers"; "tool install"; "new tool-manifest"; "pack"; "restore" ]
+
+                let helps = System.Collections.Generic.Dictionary<string, string>()
+
+                for line in commands do
+                    let rest = line.Substring("dotnet ".Length)
+
+                    let command =
+                        known
+                        |> List.tryFind (fun k -> rest = k || rest.StartsWith(k + " "))
+                        |> Option.defaultWith (fun () -> failtestf "README command not checked: %s" line)
+
+                    if not (helps.ContainsKey command) then
+                        let code, out, err =
+                            run root "dotnet" (List.ofArray (command.Split ' ') @ [ "--help" ])
+
+                        Expect.equal code 0 $"{command} --help: {err}"
+                        helps[command] <- out
+
+                    for flag in Regex.Matches(rest, @"(?<=\s)--?[a-z][a-z-]*") |> Seq.map (fun m -> m.Value) do
+                        Expect.stringContains helps[command] flag $"'{flag}' in: {line}"
         ]

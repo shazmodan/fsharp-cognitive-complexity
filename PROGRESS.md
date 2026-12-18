@@ -1,8 +1,8 @@
 # Progress — fsharp-cognitive-complexity
 
 ## Current
-Milestone: M5 — Packaging, docs, release prep
-Status: not started
+Milestone: M5 — Packaging, docs, release prep (branch feature/m5-packaging-docs-release)
+Status: in review
 
 ## Milestones
 - [x] M0 — Scaffolding and SDK spike (merged; reviewer approved in round 2, security approved in round 1)
@@ -27,7 +27,10 @@ Status: not started
   - [x] T4.2 Blinded judgement of 30 stratified pairs: 90 % agreement
   - [x] T4.3 Not needed (agreement ≥ 70 %)
   - [x] T4.4 FCC001 default lowered 15 → 6 (flags 5.4 % of units; ADR-011)
-- [ ] M5 — Packaging, docs, release prep (rule docs for FCC002–FCC004 still to write)
+- [ ] M5 — Packaging, docs, release prep
+  - [x] T5.1 README (install, CLI, Ionide, configuration, rules, scoring summary, calibration); rule docs FCC002–FCC004
+  - [x] T5.2 Compatibility table
+  - [ ] T5.3 Tag v0.1.0 — BLOCKED on the owner's decision about removing FCC000 (ADR-012)
 - [ ] M6 — Gate runner integration (in agent-gates; needs agent-gates plan 05)
 
 ## Follow-ups (non-blocking review findings, ideas)
