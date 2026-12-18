@@ -9,7 +9,6 @@ Status: waiting
   - [x] T0.1 Repo, CI, Fantomas, docs, agents
   - [x] T0.2 Spike (ADR-001..ADR-005)
   - [x] T0.3 Hello analyzer, packaged, loaded by the CLI in an integration test
-## placeholder
 - [x] M1 — Units and the complexity engine (pure) (merged; reviewer and security approved in round 2)
   - [x] T1.1 Units (modules, nested/namespaces, lets, members, rec groups, get/set properties)
   - [x] T1.2 Complexity per §4 with contributions (ADR-008)
@@ -41,8 +40,11 @@ Status: waiting
 - Scoring runs on the analyzer host's thread; the stack guards make deep input report an incomplete score instead of overflowing (ADR-008, ADR-009).
 - [ ] NEEDS OWNER APPROVAL before release (M5): remove the FCC000 hello analyzer, `Units.topLevelBindings`/`NamedBinding` and their tests (ADR-006, ADR-009). Deleting tests needs approval, so they stay for now.
 - Deep-nesting regression test added in M1 (100 nested ifs, 2 000-stage pipeline); the walker recurses per nesting level, bounded by what the FCS parser accepts.
+- M5 review round 2 (optional hardening): inline-flag check covers only code spans that start with `--`; flag regex skips digits and `--flag=value` forms; jsonc check does not assert the Ionide key names; clean-machine test still inherits NUGET_FALLBACK_PACKAGES / MSBUILD* variables (the feed-source assertion catches a wrong feed).
 - Integration test helper resolves `dotnet` from PATH and reads output after the exit wait (security M0, low risk in tests).
 
 ## Notes for the next session
-- Started before agent-gates plan 01 merged (ADR-005): agent-gates M1 is blocked on a human decision.
-- The hello analyzer (FCC000) is still registered next to FCC001; removing it needs owner approval (see follow-ups).
+- Resume order (plans in C:\utveckling\plans, build order 01 → 05 → 02 → 03 → 04): plan 02 is done except T5.3 and M6. Next work is **plan 03 (floorplan)** in a new private repository, then plan 04. Plan 05 and plan 02 M6 wait for agent-gates plan 01 (BLOCKED, see agent-gates/PROGRESS.md).
+- Owner decisions pending (do not act without them): (1) remove FCC000 + its tests, then tag v0.1.0 (T5.3); (2) keep the FCC001 default 6 or revert to 15 (ADR-011); (3) agent-gates plan 01 M1: merge with the unconfirmed fix, or one more security round.
+- First check that main's CI passed for the M5 merge (3b233f8).
+- Cleanup left for the owner: %TEMP%\fcc-calibration and %TEMP%\fcc-calibration-* (calibration clones; deleting with rm -rf is not permitted to the agent).
