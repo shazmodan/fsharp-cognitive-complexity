@@ -1,5 +1,15 @@
 # Decisions
 
+## ADR-011 — Calibration method and outcome (2026-12-18)
+Context: plan M4 (T4.1–T4.4).
+Decision:
+- `scripts/calibrate.fsx` clones the pinned corpus and runs `scripts/Calibrate`, a console project that does the scoring: `dotnet fsi` cannot load FCS 43.13 (MissingMethod), so the scorer cannot run in the script itself. The project is not in the solution, so CI neither builds nor runs it; the tests never touch the network. Deviation from plan: the scoring lives in a console project driven by the script, not in the script.
+- Corpus (SHAs in the script and in `docs/calibration.md`): Fantomas, FsToolkit.ErrorHandling, Giraffe, FsCheck, Argu. Left out: Fantomas's formatter snapshot inputs and demo fixtures (about 5 700 fragment files) and `tests/data` (copies of compiler code, including an older copy of its own CodePrinter), because they are not maintained code of the project. Files are parsed as the last file of an application, with no defines, so script-like `Program.fs` files parse.
+- Pairs for T4.2 (revised after review round 1, which found the first, unstratified draw biased toward trivial pairs): 30 seeded pairs, 10 per band of the higher score (5–14, 15–29, 30 and more), both units from maintained non-test code with 5–80 code lines and a score of at least 1, differing by at least 5. The `reviewer` agent judged them in three calls of 10 (code only, random A/B order, no scores or repositories; names stay visible) from files outside the repository; per-pair scores are written to the repository only after judging, and each answer carries a hash of its pair's code so changed pairs cannot inherit old answers (`docs/calibration-judgements.txt`). The discarded first draw had 83 % agreement.
+- Outcome: agreement 27 of 30 (90 %; per band 100 %, 80 %, 90 %), above the 70 % threshold, so no spec change (T4.3 not needed). Limits are stated in `docs/calibration.md` (one AI judge, visible names, wide pairs, ±15 points).
+- T4.4: measured over all units, as the plan says, the old default 15 flagged 1.7 % — far below "roughly the top 5–10 %" — so the default is lowered to **6**, which flags 5.4 % (the most conservative limit inside the band; 7 would flag 4.8 %). Over units with any control flow, 6 flags about 19 %. This is much stricter than the limit of 15 used by other cognitive complexity tools; owners who prefer that set `"FCC001": { "limit": 15 }` in `fcc.json`. The 5–10 % criterion is met on the corpus as defined above; including the left-out directories, limit 6 flags 4.4 % (limit 5 would flag 5.2 %), which is still "roughly" the band. The FCC001 fixture and the tests that depend on the default (f14/f15/f16 → f5/f6/f7) change with it; they are equally strict. A first draft of this ADR kept 15 by counting only units with control flow; review round 1 rejected that as redefining the criterion after the fact. FCC002–FCC004 defaults flag 0.7 %, 0.3 % and 3.4 % of all units; the plan sets no target for them and they stay.
+Deviation from plan: the console project above; stratified, filtered sampling instead of plain "30 random pairs" (to avoid trivial pairs, review round 1); and three batched judgement calls instead of one call per pair.
+
 ## ADR-010 — FCC002–FCC004, configuration and one analyzer (2026-12-18)
 Context: M3 adds three rules and `fcc.json` configuration (ADR-004); plan §5 leaves some counting details open.
 Decision:
@@ -22,7 +32,7 @@ Decision:
 - Markdown and mention syntax in names (`[x](url)`, `@team`, `#1`) is kept; consumers that render messages as Markdown must escape them. Known blank-rendering letters (Hangul fillers, Khmer inherent vowels, braille blank) are removed; this list is best-effort and the impact of a blank-looking name is cosmetic. `bindingName` recurses only in tail position (`Typed`/`Attrib` chains), so deep patterns cannot exhaust the stack.
 - `fcc001Messages` never throws except fatal exceptions and cancellation (`failClosed`, tested directly): any other exception becomes one FCC001 at the start of the file naming the exception type. The hello analyzer returns nothing on any non-fatal exception.
 - The editor-equals-CLI test feeds both entry points one shared FCS parse and check of the fixture as a script; the real CLI's context building is covered by the integration test.
-- The limit is the constant 15 until configuration arrives in M3.
+- The limit is the constant 15 until configuration arrives in M3 (superseded: configurable since M3, default 6 since ADR-011).
 - The FCC000 hello analyzer stays registered for now: removing it means deleting its tests, which needs the owner's approval (recorded in PROGRESS.md for before release).
 Deviation from plan: no.
 

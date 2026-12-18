@@ -142,7 +142,7 @@ let tests =
                             (Regex.IsMatch(message, @"^Cognitive complexity of '(.+)' is (\d+) \(limit (\d+)\)"))
                             $"§8 pattern: {message}"
 
-                        Expect.stringStarts message "Cognitive complexity of 'f16' is 16 (limit 15)" "f16"
+                        Expect.stringStarts message "Cognitive complexity of 'f7' is 7 (limit 6)" "f7"
 
                         let region =
                             r.GetProperty("locations").[0].GetProperty("physicalLocation").GetProperty("region")
@@ -151,8 +151,8 @@ let tests =
 
                         Expect.equal
                             (get "startLine", get "startColumn", get "endLine", get "endColumn")
-                            (37, 5, 37, 8)
-                            "the name f16 (1-based columns)"
+                            (19, 5, 19, 7)
+                            "the name f7 (1-based columns)"
                     | other -> failtestf "expected exactly one result, got %d: %s" other.Length (File.ReadAllText sarif)
                 finally
                     cleanup temp

@@ -1,7 +1,7 @@
 # Progress — fsharp-cognitive-complexity
 
 ## Current
-Milestone: M4 — Calibration
+Milestone: M5 — Packaging, docs, release prep
 Status: not started
 
 ## Milestones
@@ -22,11 +22,16 @@ Status: not started
   - [x] T3.1 MatchNesting, parameter counting, line counting
   - [x] T3.2 One analyzer for FCC001–FCC004 (ADR-010)
   - [x] T3.3 fcc.json: strict, bounded, cached; per-rule enable and limit
-- [ ] M4 — Calibration
+- [x] M4 — Calibration (merged; reviewer approved in round 3, security in round 2)
+  - [x] T4.1 scripts/calibrate.fsx + scripts/Calibrate; docs/calibration.md (443 files, 9 208 units)
+  - [x] T4.2 Blinded judgement of 30 stratified pairs: 90 % agreement
+  - [x] T4.3 Not needed (agreement ≥ 70 %)
+  - [x] T4.4 FCC001 default lowered 15 → 6 (flags 5.4 % of units; ADR-011)
 - [ ] M5 — Packaging, docs, release prep (rule docs for FCC002–FCC004 still to write)
 - [ ] M6 — Gate runner integration (in agent-gates; needs agent-gates plan 05)
 
 ## Follow-ups (non-blocking review findings, ideas)
+- OWNER ATTENTION: FCC001 default lowered from 15 to 6 by the plan's calibration rule (ADR-011). Much stricter than other tools; revert via ADR if 15 is preferred.
 - For agent-gates plan 05 / M6: a PR can loosen its own gate by editing `fcc.json`; the gate runner should read configuration from the base branch or flag `fcc.json` changes (security M3, ADR-010).
 - Security M3 (accepted, optional): resolve the real path of fcc.json instead of checking links per directory.
 - The symlink rejection test can only create a link where the OS allows it (Linux CI; Windows needs a privilege), so it is effectively Linux-only.
