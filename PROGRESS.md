@@ -1,8 +1,8 @@
 # Progress — fsharp-cognitive-complexity
 
 ## Current
-Milestone: M2 — FCC001 analyzer (branch feature/m2-fcc001-analyzer)
-Status: in review
+Milestone: M3 — FCC002–FCC004 and configuration
+Status: not started
 
 ## Milestones
 - [x] M0 — Scaffolding and SDK spike (merged; reviewer approved in round 2, security approved in round 1)
@@ -14,7 +14,7 @@ Status: in review
   - [x] T1.1 Units (modules, nested/namespaces, lets, members, rec groups, get/set properties)
   - [x] T1.2 Complexity per §4 with contributions (ADR-008)
   - [x] T1.3 docs/spec.md (64 examples) and SpecTests
-- [ ] M2 — FCC001 analyzer
+- [x] M2 — FCC001 analyzer (merged; reviewer and security approved in round 2)
   - [x] T2.1 CLI + editor analyzers (one pure function; same-diagnostics test with real contexts)
   - [x] T2.2 Messages per §5 with top contributors; §8 pattern tests (ADR-009)
   - [x] T2.3 docs/rules/FCC001.md

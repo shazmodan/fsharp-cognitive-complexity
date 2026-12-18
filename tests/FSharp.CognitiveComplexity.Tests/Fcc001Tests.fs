@@ -111,4 +111,21 @@ let tests =
                         Expect.isEmpty (Analyzers.helloMessages input) "the hello analyzer does not crash either"
                     | other -> failtestf "unexpected shape %A" other
                 | other -> failtestf "unexpected shape %A" other
+
+            testCase "any non-fatal exception becomes one FCC001 at the start of the file"
+            <| fun () ->
+                match Analyzers.failClosed "Test.fs" (fun () -> invalidOp "boom") with
+                | [ m ] ->
+                    Expect.equal m.Code "FCC001" "code"
+                    Expect.equal m.Message (Messages.fcc001Failed "InvalidOperationException") "message"
+                    Expect.equal (m.Range.FileName, m.Range.StartLine) ("Test.fs", 1) "file start"
+                | other -> failtestf "%A" other
+
+            testCase "cancellation is not swallowed"
+            <| fun () ->
+                Expect.throwsT<System.OperationCanceledException>
+                    (fun () ->
+                        Analyzers.failClosed "Test.fs" (fun () -> raise (System.OperationCanceledException()))
+                        |> ignore)
+                    "propagates"
         ]

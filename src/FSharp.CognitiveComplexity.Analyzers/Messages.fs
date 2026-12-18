@@ -10,8 +10,10 @@ open FSharp.CognitiveComplexity.Complexity
 [<Literal>]
 let MaxNameLength = 100
 
-/// Letters that render as nothing (Hangul fillers), which could make a name look empty or spoofed.
-let private invisibleLetters = set [ '\u115F'; '\u1160'; '\u3164'; '\uFFA0' ]
+/// Characters outside the control/format categories that render as nothing (Hangul fillers, Khmer
+/// inherent vowels, braille blank), which could make a name look empty. Best-effort (ADR-009).
+let private invisibleLetters =
+    set [ '\u115F'; '\u1160'; '\u3164'; '\uFFA0'; '\u17B4'; '\u17B5'; '\u2800' ]
 
 /// A unit name made safe for one-line output: control, format (including bidi) and line/paragraph
 /// separator characters, invisible letters and unpaired surrogates are removed, and long names are

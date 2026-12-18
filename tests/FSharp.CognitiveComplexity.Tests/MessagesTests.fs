@@ -122,5 +122,6 @@ let tests =
             testCase "invisible filler letters are removed"
             <| fun () ->
                 Expect.equal (Messages.displayName "a\u3164b\u115F\u1160c\uFFA0") "abc" "Hangul fillers"
+                Expect.equal (Messages.displayName "d\u2800e\u17B4\u17B5f") "def" "braille blank, Khmer inherent vowels"
                 Expect.equal (Messages.displayName "\u3164") "" "a name of only fillers is empty"
         ]

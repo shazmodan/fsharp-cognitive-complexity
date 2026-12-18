@@ -45,16 +45,20 @@ let private isFatal (e: exn) =
     | :? System.OperationCanceledException -> true
     | _ -> false
 
-/// FCC001 messages for a parse tree. Never throws (except fatal exceptions and cancellation): a file
+/// Runs `analyze` for a file and never throws (except fatal exceptions and cancellation): a file
 /// that cannot be scored gets one FCC001 at its start, so it never passes silently.
-let fcc001Messages (limit: int) (input: ParsedInput) : Message list =
-    let fileStart () = Range.mkFirstLineOfFile input.FileName
+let failClosed (fileName: string) (analyze: unit -> Message list) : Message list =
+    let fileStart () = Range.mkFirstLineOfFile fileName
 
     try
-        fcc001ForUnits limit (Units.units input)
+        analyze ()
     with
     | :? System.InsufficientExecutionStackException -> [ warning "FCC001" Messages.fcc001FileTooDeep (fileStart ()) ]
     | e when not (isFatal e) -> [ warning "FCC001" (Messages.fcc001Failed (e.GetType().Name)) (fileStart ()) ]
+
+/// FCC001 messages for a parse tree (fail-closed).
+let fcc001Messages (limit: int) (input: ParsedInput) : Message list =
+    failClosed input.FileName (fun () -> fcc001ForUnits limit (Units.units input))
 
 /// CLI entry point of FCC001.
 [<CliAnalyzer("FccCognitiveComplexity", "Cognitive complexity of a unit (FCC001)", Fcc001HelpUri)>]
@@ -71,7 +75,7 @@ let fcc001Editor: Analyzer<EditorContext> =
 let helloMessages (input: ParsedInput) : Message list =
     (try
         Units.topLevelBindings input
-     with :? System.InsufficientExecutionStackException ->
+     with e when not (isFatal e) ->
          [])
     |> List.filter (fun b -> b.Name = "todo")
     |> List.map (fun b ->
