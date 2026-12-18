@@ -1,5 +1,15 @@
 # Decisions
 
+## ADR-011 — Calibration method and outcome (2026-12-18)
+Context: plan M4 (T4.1–T4.4).
+Decision:
+- `scripts/calibrate.fsx` clones the pinned corpus and runs `scripts/Calibrate`, a console project that does the scoring: `dotnet fsi` cannot load FCS 43.13 (MissingMethod), so the scorer cannot run in the script itself. The project is not in the solution, so CI neither builds nor runs it; the tests never touch the network. Deviation from plan: the scoring lives in a console project driven by the script, not in the script.
+- Corpus (SHAs in the script and in `docs/calibration.md`): Fantomas, FsToolkit.ErrorHandling, Giraffe, FsCheck, Argu. Left out: Fantomas's formatter snapshot inputs and demo fixtures (about 5 700 fragment files) and `tests/data` (copies of compiler code, including an older copy of its own CodePrinter), because they are not maintained code of the project. Files are parsed as the last file of an application, with no defines, so script-like `Program.fs` files parse.
+- Pairs for T4.2: 30 seeded random pairs of units with 5–40 code lines (readable as a whole) and a score difference of at least 5. The `reviewer` agent judged them in one call (code only, random A/B order, no scores, names or repositories) rather than 30 calls, to save usage; the answers are in `docs/calibration-judgements.txt`.
+- Outcome: agreement 25 of 30 (83 %), above the 70 % threshold, so no spec change (T4.3 not needed).
+- T4.4: the FCC001 default 15 flags 1.7 % of all units but 5.9 % of units with any control flow (score > 0); half of all units score 0 (values, simple members and test cases). The plan's "top 5–10 % of units" is read as units with control flow, so the default stays 15 (it also matches the common limit for cognitive complexity elsewhere). FCC002–FCC004 defaults flag 0.7 %, 0.3 % and 3.4 % of all units; the plan sets no target for them and they stay.
+Deviation from plan: the console project above, and the single-call judgement.
+
 ## ADR-010 — FCC002–FCC004, configuration and one analyzer (2026-12-18)
 Context: M3 adds three rules and `fcc.json` configuration (ADR-004); plan §5 leaves some counting details open.
 Decision:
