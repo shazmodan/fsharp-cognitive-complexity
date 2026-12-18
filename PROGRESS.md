@@ -1,8 +1,8 @@
 # Progress — fsharp-cognitive-complexity
 
 ## Current
-Milestone: M1 — Units and the complexity engine (pure)
-Status: not started
+Milestone: M1 — Units and the complexity engine (pure) (branch feature/m1-units-complexity-engine)
+Status: in review
 
 ## Milestones
 - [x] M0 — Scaffolding and SDK spike (merged; reviewer approved in round 2, security approved in round 1)
@@ -11,6 +11,9 @@ Status: not started
   - [x] T0.3 Hello analyzer, packaged, loaded by the CLI in an integration test
 ## placeholder
 - [ ] M1 — Units and the complexity engine (pure)
+  - [x] T1.1 Units (modules, nested/namespaces, lets, members, rec groups, get/set properties)
+  - [x] T1.2 Complexity per §4 with contributions (ADR-008)
+  - [x] T1.3 docs/spec.md (57 examples) and SpecTests
 - [ ] M2 — FCC001 analyzer
 - [ ] M3 — FCC002–FCC004 and configuration
 - [ ] M4 — Calibration
@@ -18,7 +21,7 @@ Status: not started
 - [ ] M6 — Gate runner integration (in agent-gates; needs agent-gates plan 05)
 
 ## Follow-ups (non-blocking review findings, ideas)
-- M1: unit extraction must not overflow the stack on deeply nested modules/expressions (security M0); add a deep-nesting regression test.
+- Deep-nesting regression test added in M1 (100 nested ifs, 2 000-stage pipeline); the walker recurses per nesting level, bounded by what the FCS parser accepts.
 - Integration test helper resolves `dotnet` from PATH and reads output after the exit wait (security M0, low risk in tests).
 
 ## Notes for the next session
