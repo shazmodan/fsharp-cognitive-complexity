@@ -26,7 +26,7 @@ A set of FSharp.Analyzers.SDK analyzers that measure **readability the way F# is
 |---|---|
 | Engine | FSharp.Analyzers.SDK; metrics computed from the **untyped AST** (`ParseFileResults.ParseTree`) only. Type information is not needed for v1 and keeps the analyzers fast. |
 | Unit of measurement | Each **top-level** `let` binding in a module (functions *and* values, since F# web handlers are often values), and each `member`/`static member`/`override`/`interface` implementation member in a type. Inner functions and lambdas are scored **inside** their enclosing top-level unit. |
-| Thresholds (defaults) | FCC001 > 15 · FCC002 depth > 2 · FCC003 > 5 parameters · FCC004 > 40 lines. |
+| Thresholds (defaults) | FCC001 > 6 (15 before calibration, ADR-011) · FCC002 depth > 2 · FCC003 > 5 parameters · FCC004 > 40 lines. |
 | Severity | Warning (users can raise to error via the SDK CLI's options). |
 | Config | **Spike** whether the current SDK supports analyzer configuration (e.g. via `.editorconfig` or CLI properties). If not, read `fcc.json` found by walking up from the analyzed file's directory, stopping at the first directory containing `.git`. Cache by path + last-write time. |
 | Message format | Stable and machine-parseable (the gate runner parses it; §8). |
@@ -96,7 +96,7 @@ let run () = task { match! load () with Ok v -> return v | Error e -> return fai
 
 | ID | Default | Rule | Message format |
 |---|---|---|---|
-| FCC001 | > 15 | Cognitive complexity of a unit | `Cognitive complexity of '<name>' is <value> (limit <limit>). Top contributors: +<k> <construct> at line <l>; …` (max 5 contributors, largest first) |
+| FCC001 | > 6 (ADR-011) | Cognitive complexity of a unit | `Cognitive complexity of '<name>' is <value> (limit <limit>). Top contributors: +<k> <construct> at line <l>; …` (max 5 contributors, largest first) |
 | FCC002 | > 2 | Match nesting depth: count `match`/`function`/`match!` nested lexically inside another match's case body (lambdas in between still count). A single match has depth 1. | `Match nesting depth in '<name>' is <value> (limit <limit>) at line <l>` |
 | FCC003 | > 5 | Parameters of a unit: all curried groups, each tuple element counts (`let f a (b, c) d` = 4). Members: exclude `this`/self identifier. Unit `()` = 0. | `'<name>' has <value> parameters (limit <limit>); consider grouping them in a record` |
 | FCC004 | > 40 | Length of a unit in lines, excluding blank lines and comment-only lines | `'<name>' is <value> lines long (limit <limit>)` |

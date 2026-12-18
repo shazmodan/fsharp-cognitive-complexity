@@ -8,7 +8,7 @@ open FSharp.CognitiveComplexity
 
 /// Default FCC001 limit: a unit scoring above it is reported (plan §3).
 [<Literal>]
-let DefaultFcc001Limit = 15
+let DefaultFcc001Limit = 6
 
 [<Literal>]
 let private RulesHelpUri =

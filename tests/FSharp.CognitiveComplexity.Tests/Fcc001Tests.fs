@@ -15,7 +15,7 @@ let tests =
     testList
         "FCC001"
         [
-            testCase "functions at 14, 15 and 16 give exactly one FCC001, for 16, at its name"
+            testCase "functions at 5, 6 and 7 give exactly one FCC001, for 7, at its name"
             <| fun () ->
                 match Analyzers.fcc001Messages Analyzers.DefaultFcc001Limit (parse fixtureSource.Value) with
                 | [ m ] ->
@@ -24,20 +24,20 @@ let tests =
 
                     Expect.equal
                         (m.Range.StartLine, m.Range.StartColumn, m.Range.EndLine, m.Range.EndColumn)
-                        (37, 4, 37, 7)
-                        "the name identifier f16"
+                        (19, 4, 19, 6)
+                        "the name identifier f7"
 
                     let matched = MessagesTests.fcc001Pattern.Match m.Message
                     Expect.isTrue matched.Success $"§8 pattern: {m.Message}"
 
                     Expect.equal
                         (matched.Groups[1].Value, matched.Groups[2].Value, matched.Groups[3].Value)
-                        ("f16", "16", "15")
+                        ("f7", "7", "6")
                         "groups"
 
                     Expect.stringContains
                         m.Message
-                        "Top contributors: +1 if at line 38; +1 if at line 39;"
+                        "Top contributors: +1 if at line 20; +1 if at line 21;"
                         "contributors"
                 | other -> failtestf "expected one message, got %A" other
 
@@ -75,8 +75,8 @@ let tests =
 
             testCase "a unit at the limit is not reported"
             <| fun () ->
-                Expect.isEmpty (Analyzers.fcc001Messages 16 (parse fixtureSource.Value)) "limit 16"
-                Expect.equal (Analyzers.fcc001Messages 13 (parse fixtureSource.Value)).Length 3 "limit 13"
+                Expect.isEmpty (Analyzers.fcc001Messages 7 (parse fixtureSource.Value)) "limit 7"
+                Expect.equal (Analyzers.fcc001Messages 4 (parse fixtureSource.Value)).Length 3 "limit 4"
 
             testCase "a file nested too deeply to find its units gets one FCC001 at its start"
             <| fun () ->

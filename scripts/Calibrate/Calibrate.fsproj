@@ -9,5 +9,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\FSharp.CognitiveComplexity\FSharp.CognitiveComplexity.fsproj" />
+    <ProjectReference Include="..\..\src\FSharp.CognitiveComplexity.Analyzers\FSharp.CognitiveComplexity.Analyzers.fsproj" />
   </ItemGroup>
 </Project>

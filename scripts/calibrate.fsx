@@ -4,8 +4,8 @@
 //
 // Clones the corpus at the pinned commits into a temporary directory, then runs the calibration tool
 // (scripts/Calibrate; `dotnet fsi` cannot load this FCS version, ADR-011), which writes
-// docs/calibration.md and the blinded pairs (calibration-pairs.md in the temporary directory).
-// A judgements file has one line per pair: "<pair number> A" or "<pair number> B".
+// docs/calibration.md and the blinded pairs (pairs/pairs-1..3.md in the temporary directory, outside
+// the repository). A judgements file has one line per pair: "<pair number> <A|B> <pair id>".
 
 open System
 open System.Diagnostics
@@ -30,13 +30,42 @@ let corpus =
     ]
 
 let run (dir: string) (file: string) (args: string list) =
-    let psi = ProcessStartInfo(file, WorkingDirectory = dir)
+    let psi =
+        ProcessStartInfo(file, WorkingDirectory = dir, RedirectStandardOutput = (file = "git"))
+
     args |> List.iter psi.ArgumentList.Add
     use p = Process.Start psi
+
+    let output =
+        if psi.RedirectStandardOutput then
+            p.StandardOutput.ReadToEnd().Trim()
+        else
+            ""
+
     p.WaitForExit()
 
     if p.ExitCode <> 0 then
         failwithf "%s %A failed (%d)" file args p.ExitCode
+
+    output
+
+/// Git with hooks, fsmonitor and the ext transport off, so a clone (or a directory planted where a
+/// clone is expected) cannot run code.
+let git dir args =
+    let noHooks = if OperatingSystem.IsWindows() then "NUL" else "/dev/null"
+
+    run
+        dir
+        "git"
+        ([
+            "-c"
+            $"core.hooksPath={noHooks}"
+            "-c"
+            "core.fsmonitor=false"
+            "-c"
+            "protocol.ext.allow=never"
+         ]
+         @ args)
 
 let root = Path.GetFullPath(Path.Combine(__SOURCE_DIRECTORY__, ".."))
 let work = Path.Combine(Path.GetTempPath(), "fcc-calibration")
@@ -47,10 +76,23 @@ let repos =
         for name, url, sha, excluded in corpus do
             let dir = Path.Combine(work, name)
 
-            if not (Directory.Exists(Path.Combine(dir, ".git"))) then
-                run work "git" [ "clone"; "--quiet"; "--filter=blob:none"; "--no-checkout"; url; name ]
+            if not (Text.RegularExpressions.Regex.IsMatch(sha, "^[0-9a-f]{40}$")) then
+                failwithf "%s: pin a full commit SHA" name
 
-            run dir "git" [ "-c"; "advice.detachedHead=false"; "checkout"; "--quiet"; sha ]
+            if not (Directory.Exists(Path.Combine(dir, ".git"))) then
+                git work [ "clone"; "--quiet"; "--filter=blob:none"; "--no-checkout"; "--"; url; name ]
+                |> ignore
+
+            // A reused directory must be a clone of the pinned repository.
+            if git dir [ "config"; "--get"; "remote.origin.url" ] <> url then
+                failwithf "%s: %s is not a clone of %s; delete it" name dir url
+
+            git dir [ "-c"; "advice.detachedHead=false"; "checkout"; "--quiet"; "--detach"; sha ]
+            |> ignore
+
+            if git dir [ "rev-parse"; "HEAD" ] <> sha then
+                failwithf "%s: HEAD is not %s" name sha
+
             $"{name}|{dir}|{url}|{sha}|{excluded}"
     ]
 
@@ -72,7 +114,8 @@ run
         "--out"
         Path.Combine(root, "docs", "calibration.md")
         "--pairs"
-        Path.Combine(work, "calibration-pairs.md")
+        Path.Combine(work, "pairs")
      ]
      @ judgements
      @ repos)
+|> ignore

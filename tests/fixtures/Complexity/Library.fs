@@ -1,40 +1,22 @@
-/// Fixture for FCC001: f14, f15 and f16 score 14, 15 and 16 (one flat `if` each line).
+/// Fixture for FCC001: f5, f6 and f7 score 5, 6 and 7 (one flat `if` each line); the default limit is 6.
 module Complexity
 
-let f14 (c: bool array) =
+let f5 (c: bool array) =
     if c[0] then ()
     if c[1] then ()
     if c[2] then ()
     if c[3] then ()
     if c[4] then ()
-    if c[5] then ()
-    if c[6] then ()
-    if c[7] then ()
-    if c[8] then ()
-    if c[9] then ()
-    if c[10] then ()
-    if c[11] then ()
-    if c[12] then ()
-    if c[13] then ()
 
-let f15 (c: bool array) =
+let f6 (c: bool array) =
     if c[0] then ()
     if c[1] then ()
     if c[2] then ()
     if c[3] then ()
     if c[4] then ()
     if c[5] then ()
-    if c[6] then ()
-    if c[7] then ()
-    if c[8] then ()
-    if c[9] then ()
-    if c[10] then ()
-    if c[11] then ()
-    if c[12] then ()
-    if c[13] then ()
-    if c[14] then ()
 
-let f16 (c: bool array) =
+let f7 (c: bool array) =
     if c[0] then ()
     if c[1] then ()
     if c[2] then ()
@@ -42,12 +24,3 @@ let f16 (c: bool array) =
     if c[4] then ()
     if c[5] then ()
     if c[6] then ()
-    if c[7] then ()
-    if c[8] then ()
-    if c[9] then ()
-    if c[10] then ()
-    if c[11] then ()
-    if c[12] then ()
-    if c[13] then ()
-    if c[14] then ()
-    if c[15] then ()

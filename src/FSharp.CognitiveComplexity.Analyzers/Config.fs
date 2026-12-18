@@ -23,7 +23,7 @@ type Config =
 /// The defaults of plan §3.
 let defaults =
     {
-        Fcc001 = { Enabled = true; Limit = 15 }
+        Fcc001 = { Enabled = true; Limit = 6 } // ADR-011
         Fcc002 = { Enabled = true; Limit = 2 }
         Fcc003 = { Enabled = true; Limit = 5 }
         Fcc004 = { Enabled = true; Limit = 40 }
