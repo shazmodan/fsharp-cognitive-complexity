@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <IsPackable>true</IsPackable>
+    <PackageId>FSharp.CognitiveComplexity.Analyzers</PackageId>
+    <Description>F# analyzers for cognitive complexity, match nesting depth, parameter count and function length.</Description>
+    <PackageTags>fsharp-analyzer;fsharp;analyzers;cognitive-complexity</PackageTags>
+    <!-- Analyzer package layout (ADR-003): the analyzer and its own library under analyzers/dotnet/fs,
+         no lib/ assets and no package dependencies (the host provides the SDK, FCS and FSharp.Core). -->
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+    <DevelopmentDependency>true</DevelopmentDependency>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Analyzers.fs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="FSharp.Analyzers.SDK" />
+    <PackageReference Include="MinVer" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\FSharp.CognitiveComplexity\FSharp.CognitiveComplexity.fsproj" />
+  </ItemGroup>
+  <Target Name="AddAnalyzerFilesToPackage" BeforeTargets="_GetPackageFiles">
+    <ItemGroup>
+      <None Include="$(OutputPath)FSharp.CognitiveComplexity.Analyzers.dll" Pack="true" PackagePath="analyzers/dotnet/fs" />
+      <None Include="$(OutputPath)FSharp.CognitiveComplexity.dll" Pack="true" PackagePath="analyzers/dotnet/fs" />
+    </ItemGroup>
+  </Target>
+</Project>
