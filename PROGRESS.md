@@ -1,8 +1,8 @@
 # Progress — fsharp-cognitive-complexity
 
 ## Current
-Milestone: M3 — FCC002–FCC004 and configuration
-Status: not started
+Milestone: M3 — FCC002–FCC004 and configuration (branch feature/m3-rules-and-configuration)
+Status: in review
 
 ## Milestones
 - [x] M0 — Scaffolding and SDK spike (merged; reviewer approved in round 2, security approved in round 1)
@@ -19,8 +19,11 @@ Status: not started
   - [x] T2.2 Messages per §5 with top contributors; §8 pattern tests (ADR-009)
   - [x] T2.3 docs/rules/FCC001.md
 - [ ] M3 — FCC002–FCC004 and configuration
+  - [x] T3.1 MatchNesting, parameter counting, line counting
+  - [x] T3.2 One analyzer for FCC001–FCC004 (ADR-010)
+  - [x] T3.3 fcc.json: strict, bounded, cached; per-rule enable and limit
 - [ ] M4 — Calibration
-- [ ] M5 — Packaging, docs, release prep
+- [ ] M5 — Packaging, docs, release prep (rule docs for FCC002–FCC004 still to write)
 - [ ] M6 — Gate runner integration (in agent-gates; needs agent-gates plan 05)
 
 ## Follow-ups (non-blocking review findings, ideas)

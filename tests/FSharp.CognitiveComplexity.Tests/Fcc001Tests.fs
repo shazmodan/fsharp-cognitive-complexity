@@ -44,8 +44,8 @@ let tests =
             testCase "the editor analyzer produces the same diagnostics as the CLI analyzer"
             <| fun () ->
                 let cli, editor = Contexts.forSource fixtureSource.Value
-                let fromCli = Analyzers.fcc001Cli cli |> Async.RunSynchronously
-                let fromEditor = Analyzers.fcc001Editor editor |> Async.RunSynchronously
+                let fromCli = Analyzers.fccCli cli |> Async.RunSynchronously
+                let fromEditor = Analyzers.fccEditor editor |> Async.RunSynchronously
                 Expect.equal fromCli.Length 1 "one diagnostic"
                 Expect.equal fromEditor fromCli "same diagnostics"
 

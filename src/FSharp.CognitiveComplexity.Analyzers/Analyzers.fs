@@ -11,8 +11,8 @@ open FSharp.CognitiveComplexity
 let DefaultFcc001Limit = 15
 
 [<Literal>]
-let private Fcc001HelpUri =
-    "https://github.com/shazmodan/fsharp-cognitive-complexity/blob/main/docs/rules/FCC001.md"
+let private RulesHelpUri =
+    "https://github.com/shazmodan/fsharp-cognitive-complexity/tree/main/docs/rules"
 
 let private warning code message range =
     {
@@ -60,15 +60,94 @@ let failClosed (fileName: string) (analyze: unit -> Message list) : Message list
 let fcc001Messages (limit: int) (input: ParsedInput) : Message list =
     failClosed input.FileName (fun () -> fcc001ForUnits limit (Units.units input))
 
-/// CLI entry point of FCC001.
-[<CliAnalyzer("FccCognitiveComplexity", "Cognitive complexity of a unit (FCC001)", Fcc001HelpUri)>]
-let fcc001Cli: Analyzer<CliContext> =
-    fun ctx -> async { return fcc001Messages DefaultFcc001Limit ctx.ParseFileResults.ParseTree }
+let private atName code message (u: Units.CodeUnit) = warning code message u.NameRange
 
-/// Editor entry point of FCC001: the same function on the same parse tree.
-[<EditorAnalyzer("FccCognitiveComplexity", "Cognitive complexity of a unit (FCC001)", Fcc001HelpUri)>]
-let fcc001Editor: Analyzer<EditorContext> =
-    fun ctx -> async { return fcc001Messages DefaultFcc001Limit ctx.ParseFileResults.ParseTree }
+/// FCC002–FCC004 messages for one unit.
+let ruleMessagesForUnit (config: Config.Config) (getLine: int -> string) comments (u: Units.CodeUnit) =
+    [
+        if config.Fcc002.Enabled then
+            match MatchNesting.maxDepth u.Bodies with
+            | Some(depth, keyword) when depth > config.Fcc002.Limit ->
+                yield warning "FCC002" (Messages.fcc002 u.Name depth config.Fcc002.Limit keyword.StartLine) keyword
+            | _ -> ()
+
+        if config.Fcc003.Enabled then
+            let count = Metrics.parameterCount u
+
+            if count > config.Fcc003.Limit then
+                yield atName "FCC003" (Messages.fcc003 u.Name count config.Fcc003.Limit) u
+
+        if config.Fcc004.Enabled then
+            let lines = Metrics.lineCount getLine comments u
+
+            if lines > config.Fcc004.Limit then
+                yield atName "FCC004" (Messages.fcc004 u.Name lines config.Fcc004.Limit) u
+    ]
+
+/// All enabled rules for a parse tree (fail-closed). `getLine` returns 1-based source lines.
+let analyze (config: Config.Config) (getLine: int -> string) (input: ParsedInput) : Message list =
+    failClosed input.FileName (fun () ->
+        let units = Units.units input
+        let comments = Metrics.comments input
+
+        [
+            if config.Fcc001.Enabled then
+                yield! fcc001ForUnits config.Fcc001.Limit units
+            for u in units do
+                yield! ruleMessagesForUnit config getLine comments u
+        ]
+        |> List.sortBy (fun m -> m.Range.StartLine, m.Range.StartColumn, m.Code))
+
+/// The info diagnostic for a rejected configuration file, at the start of the analyzed file.
+let configMessages (fileName: string) (loaded: Config.Loaded) : Message list =
+    match loaded.Path, loaded.Error with
+    | Some path, Some reason ->
+        [
+            {
+                Type = "Cognitive complexity configuration"
+                Message = Messages.configInvalid path reason
+                Code = "FCC099"
+                Severity = Severity.Info
+                Range = Range.mkFirstLineOfFile fileName
+                Fixes = []
+            }
+        ]
+    | _ -> []
+
+let private run (fileName: string) (sourceText: ISourceText) (input: ParsedInput) =
+    let loaded =
+        try
+            Config.load fileName
+        with e when not (isFatal e) ->
+            {
+                Config = Config.defaults
+                Path = None
+                Error = None
+            }
+
+    let lineCount = sourceText.GetLineCount()
+
+    let getLine line =
+        if line >= 1 && line <= lineCount then
+            sourceText.GetLineString(line - 1)
+        else
+            ""
+
+    configMessages fileName loaded @ analyze loaded.Config getLine input
+
+[<Literal>]
+let private Description =
+    "Cognitive complexity, match nesting, parameter count and length (FCC001-FCC004)"
+
+/// CLI entry point of all rules.
+[<CliAnalyzer("FccAnalyzers", Description, RulesHelpUri)>]
+let fccCli: Analyzer<CliContext> =
+    fun ctx -> async { return run ctx.FileName ctx.SourceText ctx.ParseFileResults.ParseTree }
+
+/// Editor entry point of all rules: the same function on the same inputs.
+[<EditorAnalyzer("FccAnalyzers", Description, RulesHelpUri)>]
+let fccEditor: Analyzer<EditorContext> =
+    fun ctx -> async { return run ctx.FileName ctx.SourceText ctx.ParseFileResults.ParseTree }
 
 /// Messages for the M0 "hello" analyzer: one per top-level binding named `todo` (scaffolding,
 /// ADR-006).

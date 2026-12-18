@@ -67,7 +67,6 @@ type private Walker(acc: ResizeArray<Contribution>) =
         // overflowing the stack, which would kill the host process.
         System.Runtime.CompilerServices.RuntimeHelpers.EnsureSufficientExecutionStack()
         let visit = fun n e -> w.Visit(recNames, n, e)
-        let visitOpt = fun n e -> Option.iter (visit n) e
 
         match booleanOp e with
         | Some _ -> w.Boolean(recNames, n, e)
@@ -180,83 +179,10 @@ type private Walker(acc: ResizeArray<Contribution>) =
                     | last ->
                         visit n last
                         go <- false
-            | SynExpr.Paren(expr = x)
-            | SynExpr.Typed(expr = x)
-            | SynExpr.New(expr = x)
-            | SynExpr.ArrayOrListComputed(expr = x)
-            | SynExpr.IndexFromEnd(expr = x)
-            | SynExpr.ComputationExpr(expr = x)
-            | SynExpr.Do(expr = x)
-            | SynExpr.Assert(expr = x)
-            | SynExpr.TypeApp(expr = x)
-            | SynExpr.Lazy(expr = x)
-            | SynExpr.LongIdentSet(expr = x)
-            | SynExpr.DotGet(expr = x)
-            | SynExpr.TypeTest(expr = x)
-            | SynExpr.Upcast(expr = x)
-            | SynExpr.Downcast(expr = x)
-            | SynExpr.InferredUpcast(expr = x)
-            | SynExpr.InferredDowncast(expr = x)
-            | SynExpr.AddressOf(expr = x)
-            | SynExpr.TraitCall(argExpr = x)
-            | SynExpr.YieldOrReturn(expr = x)
-            | SynExpr.YieldOrReturnFrom(expr = x)
-            | SynExpr.DoBang(expr = x)
-            | SynExpr.LibraryOnlyUnionCaseFieldGet(expr = x)
-            | SynExpr.FromParseError(expr = x)
-            | SynExpr.DiscardAfterMissingQualificationAfterDot(expr = x)
-            | SynExpr.Fixed(expr = x)
-            | SynExpr.DebugPoint(innerExpr = x) -> visit n x
-            | SynExpr.Quote(operator = a; quotedExpr = b)
-            | SynExpr.DotSet(targetExpr = a; rhsExpr = b)
-            | SynExpr.Set(targetExpr = a; rhsExpr = b)
-            | SynExpr.DotIndexedGet(objectExpr = a; indexArgs = b)
-            | SynExpr.NamedIndexedPropertySet(expr1 = a; expr2 = b)
-            | SynExpr.JoinIn(lhsExpr = a; rhsExpr = b)
-            | SynExpr.LibraryOnlyStaticOptimization(expr = a; optimizedExpr = b)
-            | SynExpr.LibraryOnlyUnionCaseFieldSet(expr = a; rhsExpr = b)
-            | SynExpr.Dynamic(funcExpr = a; argExpr = b) ->
-                visit n a
-                visit n b
-            | SynExpr.DotIndexedSet(objectExpr = a; indexArgs = b; valueExpr = c)
-            | SynExpr.DotNamedIndexedPropertySet(targetExpr = a; argExpr = b; rhsExpr = c)
-            | SynExpr.SequentialOrImplicitYield(expr1 = a; expr2 = b; ifNotStmt = c) ->
-                visit n a
-                visit n b
-                visit n c
-            | SynExpr.IndexRange(expr1 = a; expr2 = b) ->
-                visitOpt n a
-                visitOpt n b
-            | SynExpr.Tuple(exprs = xs)
-            | SynExpr.ArrayOrList(exprs = xs)
-            | SynExpr.LibraryOnlyILAssembly(args = xs) -> List.iter (visit n) xs
-            | SynExpr.Record(baseInfo = baseInfo; copyInfo = copyInfo; recordFields = fields) ->
-                baseInfo |> Option.iter (fun (_, a, _, _, _) -> visit n a)
-                copyInfo |> Option.iter (fun (a, _) -> visit n a)
-
-                for f in fields do
-                    match f with
-                    | SynExprRecordFieldOrSpread.Field(field = SynExprRecordField(expr = x)) -> visitOpt n x
-                    | SynExprRecordFieldOrSpread.Spread(spread = SynExprSpread(expr = x)) -> visit n x
-            | SynExpr.AnonRecd(copyInfo = copyInfo; recordFields = fields) ->
-                copyInfo |> Option.iter (fun (a, _) -> visit n a)
-
-                for f in fields do
-                    match f with
-                    | SynExprAnonRecordFieldOrSpread.Field(field = SynExprAnonRecordField(expr = x)) -> visit n x
-                    | SynExprAnonRecordFieldOrSpread.Spread(spread = SynExprSpread(expr = x)) -> visit n x
-            | SynExpr.InterpolatedString(contents = parts) ->
-                for p in parts do
-                    match p with
-                    | SynInterpolatedStringPart.FillExpr(fillExpr = x) -> visit n x
-                    | SynInterpolatedStringPart.String _ -> ()
-            | SynExpr.Ident _
-            | SynExpr.Const _
-            | SynExpr.Typar _
-            | SynExpr.LongIdent _
-            | SynExpr.Null _
-            | SynExpr.ImplicitZero _
-            | SynExpr.ArbitraryAfterError _ -> ()
+            | _ ->
+                // Every other construct is free and does not nest (spec "Free").
+                for c in Syntax.children e do
+                    visit n c
 
     /// The rest of an if-chain: any `if` that is directly the else branch is a link (`elif` or
     /// `else if`, plan §4.2), walked in a loop because chains can be long.

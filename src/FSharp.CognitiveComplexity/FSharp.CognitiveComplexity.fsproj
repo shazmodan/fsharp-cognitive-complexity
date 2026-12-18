@@ -6,7 +6,10 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Units.fs" />
+    <Compile Include="Syntax.fs" />
     <Compile Include="Complexity.fs" />
+    <Compile Include="MatchNesting.fs" />
+    <Compile Include="Metrics.fs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="FSharp.Compiler.Service" />

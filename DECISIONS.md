@@ -1,5 +1,16 @@
 # Decisions
 
+## ADR-010 — FCC002–FCC004, configuration and one analyzer (2026-12-18)
+Context: M3 adds three rules and `fcc.json` configuration (ADR-004); plan §5 leaves some counting details open.
+Decision:
+- One analyzer (`FccAnalyzers`: `fccCli`/`fccEditor`) computes all enabled rules from one unit discovery and reports a rejected configuration once per file. It replaces the M2 `fcc001Cli`/`fcc001Editor` entry points; the editor-equals-CLI test now calls the new ones.
+- FCC002 counts `match`/`match!`/`function` nested in case bodies and `when` guards of other matches (lambdas in between count); a match in another match's scrutinee is not nested. The diagnostic points at the first deepest match keyword. Walked iteratively.
+- FCC003 counts every curried group and tuple element (nested tuples flattened), `()` counts 0, named arguments count one each; a property counts its accessor with the most parameters; a lambda that is a value's body declares no parameters.
+- FCC004 counts the lines from the unit's first line (its head) to its last that hold code: a line is blank or comment-only when every non-whitespace character is inside a comment (comments from the parse trivia); lines inside a multi-line string always count. `CodeUnit.Range` is the binding with its body (`RangeOfBindingWithRhs`).
+- `fcc.json`: `{ "rules": { "FCC00n": { "enabled": bool, "limit": 1..100000 } } }`, every key optional; unknown keys, duplicate keys, wrong types, non-integer or out-of-range limits, comments, trailing commas and nesting deeper than 8 are errors; at most 64 KB (read with a bounded buffer). The file is found walking up from the analyzed file's directory and not above the first directory containing `.git`; results are cached by path, last-write time and length. A rejected file gives defaults plus one Info diagnostic `FCC099` at the start of each analyzed file, with the path and reason sanitized like names. Severity overrides stay with the SDK CLI (`--treat-as-*`).
+- `Syntax.children` is the single exhaustive list of sub-expressions; Complexity's generic case, MatchNesting and Metrics use it.
+Deviation from plan: no.
+
 ## ADR-009 — FCC001 analyzer details (2026-12-18)
 Context: M2 wires FCC001 into the SDK. Unit names come from source (backtick names can hold any character) and go into messages that end up in CI logs; scores can be incomplete (ADR-008).
 Decision:

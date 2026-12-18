@@ -14,7 +14,7 @@ type CodeUnit =
         Name: string
         /// The range of the name identifier (the whole pattern for anonymous units).
         NameRange: range
-        /// The range of the whole unit.
+        /// The range of the whole unit (head and body).
         Range: range
         /// The unit's bindings: one, or the getter and setter of a property. Empty for `member val`.
         Bindings: SynBinding list
@@ -92,7 +92,10 @@ let rec memberParts (m: SynMemberDefn) : (SynBinding list * SynExpr list) list =
 
 let private anonymous (r: range) = $"<anonymous at line {r.StartLine}>"
 
-let private bindingUnit (prefix: string) (group: Set<string>) (SynBinding(headPat = pat; expr = body; range = r) as b) =
+let private bindingUnit (prefix: string) (group: Set<string>) (SynBinding(headPat = pat; expr = body) as b) =
+    // `range` of a binding covers only its left-hand side.
+    let r = b.RangeOfBindingWithRhs
+
     let name, nameRange =
         match bindingName pat with
         | Some(n, nr) -> prefix + n, nr
@@ -150,7 +153,7 @@ let private memberUnits (typeName: string) (m: SynMemberDefn) =
                         Bodies = bindings |> List.map (fun (SynBinding(expr = e)) -> e)
                         Range =
                             bindings
-                            |> List.map (fun (SynBinding(range = r)) -> r)
+                            |> List.map (fun b -> b.RangeOfBindingWithRhs)
                             |> List.reduce Range.unionRanges
                     })
 
