@@ -201,27 +201,3 @@ let units (input: ParsedInput) : CodeUnit list =
         modules
         |> List.collect (fun (SynModuleOrNamespace(decls = decls)) -> declUnits decls)
     | ParsedInput.SigFile _ -> []
-
-/// A named top-level binding, used by the scaffolding hello analyzer (FCC000, ADR-006).
-type NamedBinding = { Name: string; NameRange: range }
-
-let rec private declBindings (decls: SynModuleDecl list) =
-    decls
-    |> List.collect (fun decl ->
-        System.Runtime.CompilerServices.RuntimeHelpers.EnsureSufficientExecutionStack()
-
-        match decl with
-        | SynModuleDecl.Let(bindings = bindings) ->
-            bindings
-            |> List.choose (fun (SynBinding(headPat = p)) -> bindingName p)
-            |> List.map (fun (n, r) -> { Name = n; NameRange = r })
-        | SynModuleDecl.NestedModule(decls = inner) -> declBindings inner
-        | _ -> [])
-
-/// All top-level `let` bindings (including those in nested modules) of an implementation file.
-let topLevelBindings (input: ParsedInput) : NamedBinding list =
-    match input with
-    | ParsedInput.ImplFile(ParsedImplFileInput(contents = modules)) ->
-        modules
-        |> List.collect (fun (SynModuleOrNamespace(decls = decls)) -> declBindings decls)
-    | ParsedInput.SigFile _ -> []

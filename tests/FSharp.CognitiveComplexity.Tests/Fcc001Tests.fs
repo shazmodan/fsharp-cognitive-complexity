@@ -108,7 +108,6 @@ let tests =
                             Expect.equal (msg.Range.StartLine, msg.Range.StartColumn) (1, 0) "file start"
                         | other -> failtestf "%A" other
 
-                        Expect.isEmpty (Analyzers.helloMessages input) "the hello analyzer does not crash either"
                     | other -> failtestf "unexpected shape %A" other
                 | other -> failtestf "unexpected shape %A" other
 

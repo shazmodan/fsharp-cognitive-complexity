@@ -1,5 +1,12 @@
 # Decisions
 
+## ADR-013 — The hello analyzer FCC000 is removed (2026-12-21)
+Context: the package still had the M0 scaffolding analyzer, which flags every binding named `todo` (ADR-006, ADR-009, ADR-012). The owner approved the removal, with its tests, on 2026-12-21.
+Decision:
+- `helloMessages`, `helloCli`, `helloEditor`, `Units.topLevelBindings`, `Units.NamedBinding` and `HelloTests.fs` are gone, and so is the assertion on the hello analyzer in `Fcc001Tests.fs`. The code FCC000 is not used again.
+- The integration test on `tests/fixtures/Hello` stays. It checks the package layout as before, and now expects no diagnostics and a SARIF file that parses. The path and position of a diagnostic in SARIF are checked on the Complexity fixture.
+Deviation from plan: the acceptance of M0 ("reports exactly one diagnostic" on Hello) described the scaffolding and holds no longer.
+
 ## ADR-012 — Release preparation (2026-12-18)
 Context: plan M5.
 Decision:

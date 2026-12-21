@@ -1,8 +1,8 @@
 # Progress — fsharp-cognitive-complexity
 
 ## Current
-Milestone: M5 — merged except T5.3 (tag v0.1.0, waiting for the owner); next: plan 03
-Status: waiting
+Milestone: M5 — FCC000 is removed (ADR-013); T5.3 (tag v0.1.0) follows on main when its CI has passed
+Status: release
 
 ## Milestones
 - [x] M0 — Scaffolding and SDK spike (merged; reviewer approved in round 2, security approved in round 1)
@@ -29,7 +29,7 @@ Status: waiting
 - [ ] M5 — Packaging, docs, release prep (merged; reviewer and security approved in round 2; only T5.3 open)
   - [x] T5.1 README (install, CLI, Ionide, configuration, rules, scoring summary, calibration); rule docs FCC002–FCC004
   - [x] T5.2 Compatibility table
-  - [ ] T5.3 Tag v0.1.0 — BLOCKED on the owner's decision about removing FCC000 (ADR-012)
+  - [ ] T5.3 Tag v0.1.0 — on main, after the removal of FCC000 (ADR-013)
 - [x] M6 — Gate runner integration (in agent-gates: step `fsharp-analyzers`, merged there 2026-12-21)
 
 ## Follow-ups (non-blocking review findings, ideas)
@@ -38,13 +38,12 @@ Status: waiting
 - Security M3 (accepted, optional): resolve the real path of fcc.json instead of checking links per directory.
 - The symlink rejection test can only create a link where the OS allows it (Linux CI; Windows needs a privilege), so it is effectively Linux-only.
 - Scoring runs on the analyzer host's thread; the stack guards make deep input report an incomplete score instead of overflowing (ADR-008, ADR-009).
-- [ ] NEEDS OWNER APPROVAL before release (M5): remove the FCC000 hello analyzer, `Units.topLevelBindings`/`NamedBinding` and their tests (ADR-006, ADR-009). Deleting tests needs approval, so they stay for now.
 - Deep-nesting regression test added in M1 (100 nested ifs, 2 000-stage pipeline); the walker recurses per nesting level, bounded by what the FCS parser accepts.
 - M5 review round 2 (optional hardening): inline-flag check covers only code spans that start with `--`; flag regex skips digits and `--flag=value` forms; jsonc check does not assert the Ionide key names; clean-machine test still inherits NUGET_FALLBACK_PACKAGES / MSBUILD* variables (the feed-source assertion catches a wrong feed).
 - Integration test helper resolves `dotnet` from PATH and reads output after the exit wait (security M0, low risk in tests).
 
 ## Notes for the next session
 - Resume order (plans in C:\utveckling\plans, build order 01 → 05 → 02 → 03 → 04): plan 02 is done except T5.3. The state of the other plans is in agent-gates/PROGRESS.md.
-- Owner decisions pending (do not act without them): (1) remove FCC000 + its tests, then tag v0.1.0 (T5.3); (2) keep the FCC001 default 6 or revert to 15 (ADR-011).
+- Owner decisions pending (do not act without them): keep the FCC001 default 6 or revert to 15 (ADR-011).
 - First check that main's CI passed for the M5 merge (3b233f8).
 - Cleanup left for the owner: %TEMP%\fcc-calibration and %TEMP%\fcc-calibration-* (calibration clones; deleting with rm -rf is not permitted to the agent).

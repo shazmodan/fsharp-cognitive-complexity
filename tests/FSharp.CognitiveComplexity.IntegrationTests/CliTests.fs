@@ -11,7 +11,7 @@ let tests =
     testList
         "fsharp-analyzers CLI"
         [
-            testCase "the packed analyzer reports one diagnostic on the Hello fixture and writes SARIF"
+            testCase "the packed analyzer reports nothing on the clean Hello fixture and writes SARIF"
             <| fun () ->
                 let root = repoRoot.Value
                 let temp = tempDir "fcc-it"
@@ -73,25 +73,7 @@ let tests =
                                 for r in run.GetProperty("results").EnumerateArray() -> r
                         ]
 
-                    match results with
-                    | [ r ] ->
-                        Expect.equal (r.GetProperty("ruleId").GetString()) "FCC000" "rule"
-
-                        let location = r.GetProperty("locations").[0].GetProperty("physicalLocation")
-                        let region = location.GetProperty("region")
-
-                        Expect.equal
-                            (location.GetProperty("artifactLocation").GetProperty("uri").GetString())
-                            "tests/fixtures/Hello/Library.fs"
-                            "uri"
-
-                        let get (name: string) = region.GetProperty(name).GetInt32()
-
-                        Expect.equal
-                            (get "startLine", get "startColumn", get "endLine", get "endColumn")
-                            (5, 5, 5, 9)
-                            "region of `todo` (1-based columns)"
-                    | other -> failtestf "expected exactly one result, got %d: %s" other.Length (File.ReadAllText sarif)
+                    Expect.isEmpty results $"no diagnostics: {File.ReadAllText sarif}"
                 finally
                     cleanup temp
 
@@ -144,8 +126,13 @@ let tests =
 
                         Expect.stringStarts message "Cognitive complexity of 'f7' is 7 (limit 6)" "f7"
 
-                        let region =
-                            r.GetProperty("locations").[0].GetProperty("physicalLocation").GetProperty("region")
+                        let location = r.GetProperty("locations").[0].GetProperty("physicalLocation")
+                        let region = location.GetProperty("region")
+
+                        Expect.equal
+                            (location.GetProperty("artifactLocation").GetProperty("uri").GetString())
+                            "tests/fixtures/Complexity/Library.fs"
+                            "uri"
 
                         let get (name: string) = region.GetProperty(name).GetInt32()
 
