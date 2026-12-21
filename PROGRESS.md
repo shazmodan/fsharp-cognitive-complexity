@@ -30,7 +30,7 @@ Status: waiting
   - [x] T5.1 README (install, CLI, Ionide, configuration, rules, scoring summary, calibration); rule docs FCC002–FCC004
   - [x] T5.2 Compatibility table
   - [ ] T5.3 Tag v0.1.0 — BLOCKED on the owner's decision about removing FCC000 (ADR-012)
-- [ ] M6 — Gate runner integration (in agent-gates; needs agent-gates plan 05)
+- [x] M6 — Gate runner integration (in agent-gates: step `fsharp-analyzers`, merged there 2026-12-21)
 
 ## Follow-ups (non-blocking review findings, ideas)
 - OWNER ATTENTION: FCC001 default lowered from 15 to 6 by the plan's calibration rule (ADR-011). Much stricter than other tools; revert via ADR if 15 is preferred.
@@ -44,7 +44,7 @@ Status: waiting
 - Integration test helper resolves `dotnet` from PATH and reads output after the exit wait (security M0, low risk in tests).
 
 ## Notes for the next session
-- Resume order (plans in C:\utveckling\plans, build order 01 → 05 → 02 → 03 → 04): plan 02 is done except T5.3 and M6. Next work is **plan 03 (floorplan)** in a new private repository, then plan 04. Plan 05 and plan 02 M6 wait for agent-gates plan 01 (BLOCKED, see agent-gates/PROGRESS.md).
-- Owner decisions pending (do not act without them): (1) remove FCC000 + its tests, then tag v0.1.0 (T5.3); (2) keep the FCC001 default 6 or revert to 15 (ADR-011); (3) agent-gates plan 01 M1: merge with the unconfirmed fix, or one more security round.
+- Resume order (plans in C:\utveckling\plans, build order 01 → 05 → 02 → 03 → 04): plan 02 is done except T5.3. The state of the other plans is in agent-gates/PROGRESS.md.
+- Owner decisions pending (do not act without them): (1) remove FCC000 + its tests, then tag v0.1.0 (T5.3); (2) keep the FCC001 default 6 or revert to 15 (ADR-011).
 - First check that main's CI passed for the M5 merge (3b233f8).
 - Cleanup left for the owner: %TEMP%\fcc-calibration and %TEMP%\fcc-calibration-* (calibration clones; deleting with rm -rf is not permitted to the agent).
