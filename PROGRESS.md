@@ -1,8 +1,8 @@
 # Progress — fsharp-cognitive-complexity
 
 ## Current
-Milestone: M5 — FCC000 is removed (ADR-013); T5.3 (tag v0.1.0) follows on main when its CI has passed
-Status: release
+Milestone: none open. Plan 02 is done
+Status: `v0.1.0` is tagged (2026-12-21); not published on nuget.org
 
 ## Milestones
 - [x] M0 — Scaffolding and SDK spike (merged; reviewer approved in round 2, security approved in round 1)
@@ -26,14 +26,14 @@ Status: release
   - [x] T4.2 Blinded judgement of 30 stratified pairs: 90 % agreement
   - [x] T4.3 Not needed (agreement ≥ 70 %)
   - [x] T4.4 FCC001 default lowered 15 → 6 (flags 5.4 % of units; ADR-011)
-- [ ] M5 — Packaging, docs, release prep (merged; reviewer and security approved in round 2; only T5.3 open)
+- [x] M5 — Packaging, docs, release prep (merged; reviewer and security approved in round 2)
   - [x] T5.1 README (install, CLI, Ionide, configuration, rules, scoring summary, calibration); rule docs FCC002–FCC004
   - [x] T5.2 Compatibility table
-  - [ ] T5.3 Tag v0.1.0 — on main, after the removal of FCC000 (ADR-013)
+  - [x] T5.3 Tag v0.1.0 (2026-12-21, after the removal of FCC000, ADR-013)
 - [x] M6 — Gate runner integration (in agent-gates: step `fsharp-analyzers`, merged there 2026-12-21)
 
 ## Follow-ups (non-blocking review findings, ideas)
-- OWNER ATTENTION: FCC001 default lowered from 15 to 6 by the plan's calibration rule (ADR-011). Much stricter than other tools; revert via ADR if 15 is preferred.
+- FCC001 default lowered from 15 to 6 by the plan's calibration rule (ADR-011). Much stricter than other tools; the owner kept it on 2026-12-21.
 - For agent-gates plan 05 / M6: a PR can loosen its own gate by editing `fcc.json`; the gate runner should read configuration from the base branch or flag `fcc.json` changes (security M3, ADR-010).
 - Security M3 (accepted, optional): resolve the real path of fcc.json instead of checking links per directory.
 - The symlink rejection test can only create a link where the OS allows it (Linux CI; Windows needs a privilege), so it is effectively Linux-only.
@@ -43,7 +43,6 @@ Status: release
 - Integration test helper resolves `dotnet` from PATH and reads output after the exit wait (security M0, low risk in tests).
 
 ## Notes for the next session
-- Resume order (plans in C:\utveckling\plans, build order 01 → 05 → 02 → 03 → 04): plan 02 is done except T5.3. The state of the other plans is in agent-gates/PROGRESS.md.
-- Owner decisions pending (do not act without them): keep the FCC001 default 6 or revert to 15 (ADR-011).
+- Resume order (plans in C:\utveckling\plans, build order 01 → 05 → 02 → 03 → 04): plan 02 is done. The state of the other plans is in agent-gates/PROGRESS.md.
 - First check that main's CI passed for the M5 merge (3b233f8).
 - Cleanup left for the owner: %TEMP%\fcc-calibration and %TEMP%\fcc-calibration-* (calibration clones; deleting with rm -rf is not permitted to the agent).
