@@ -1,5 +1,12 @@
 # Decisions
 
+## ADR-013 — The hello analyzer FCC000 is removed (2026-12-21)
+Context: the package still had the M0 scaffolding analyzer, which flags every binding named `todo` (ADR-009, ADR-012, and ADR-006, which commit ae0dc43 took out of this file; see the git history). The owner approved the removal, with its tests, on 2026-12-21.
+Decision:
+- `helloMessages`, `helloCli`, `helloEditor`, `Units.topLevelBindings`, `Units.NamedBinding` and `HelloTests.fs` are gone, and so is the assertion on the hello analyzer in `Fcc001Tests.fs`. The code FCC000 is not used again.
+- The integration test on `tests/fixtures/Hello` stays. It checks the package layout as before, and now expects no diagnostics and a SARIF file that parses. The path and position of a diagnostic in SARIF are checked on the Complexity fixture.
+Deviation from plan: the acceptance of M0 ("reports exactly one diagnostic" on Hello) described the scaffolding and holds no longer.
+
 ## ADR-012 — Release preparation (2026-12-18)
 Context: plan M5.
 Decision:
@@ -7,7 +14,7 @@ Decision:
 - The clean-machine test runs in CI as an integration test: an empty `NUGET_PACKAGES`, a fresh project outside the repository whose `nuget.config` has only the local feed (mapped to this package) and nuget.org, a restore, and the `fsharp-analyzers` CLI on the installed `analyzers/dotnet/fs` folder with `--report` SARIF, expecting exactly one FCC001.
 - The README uses `0.1.0`, the version from the `v0.1.0` tag on; it says that `dotnet pack` prints the version to use before then. The flag check matches whole tokens and checks itself against a truncated and an unknown flag; flags in inline code in the README and rule docs are checked against the `fsharp-analyzers` help. Config snippets are fenced `json` (each must pass `Config.parse`), editor settings `jsonc`. The clean-machine test restores with `--configfile` only, under a temp root with empty MSBuild props and a `.git`, and asserts the package came from the local feed.
 - Compatibility (T5.2) is a table in the README: 0.1.0 ↔ FSharp.Analyzers.SDK 0.43.1 ↔ `fsharp-analyzers` 0.43.1 ↔ FCS 43.13.404 ↔ .NET 10 (ADR-002).
-- T5.3 (tag `v0.1.0`) waits for the owner: the package still contains the FCC000 hello analyzer, whose removal needs the owner's approval (PROGRESS follow-up). Tagging a release that flags every `todo` binding would ship a placeholder.
+- T5.3 (tag `v0.1.0`) waits for the owner: the package still contains the FCC000 hello analyzer, whose removal needs the owner's approval (PROGRESS follow-up). Tagging a release that flags every `todo` binding would ship a placeholder. (Superseded by ADR-013: FCC000 is removed.)
 Deviation from plan: T5.3 is held, as above.
 
 ## ADR-011 — Calibration method and outcome (2026-12-18)
@@ -40,10 +47,10 @@ Decision:
 - An incomplete score is always reported as FCC001, with a message that states a lower bound and deliberately does not match the §8 pattern, so the gate runner attaches no metric. If unit discovery itself runs out of stack, one FCC001 is reported at the start of the file.
 - The incomplete-score message starts with "Incomplete cognitive complexity:", so no §8 pattern can match it whatever the name contains (security review M2: a name like ``x' is 0 (limit 99)`` would otherwise forge a passing value); the gate runner sees such a unit as an FCC001 warning without a metric. In the normal message the §8 regex's greedy name group takes the last `is N (limit M)`, which the analyzer writes, so a name cannot change the value read.
 - Markdown and mention syntax in names (`[x](url)`, `@team`, `#1`) is kept; consumers that render messages as Markdown must escape them. Known blank-rendering letters (Hangul fillers, Khmer inherent vowels, braille blank) are removed; this list is best-effort and the impact of a blank-looking name is cosmetic. `bindingName` recurses only in tail position (`Typed`/`Attrib` chains), so deep patterns cannot exhaust the stack.
-- `fcc001Messages` never throws except fatal exceptions and cancellation (`failClosed`, tested directly): any other exception becomes one FCC001 at the start of the file naming the exception type. The hello analyzer returns nothing on any non-fatal exception.
+- `fcc001Messages` never throws except fatal exceptions and cancellation (`failClosed`, tested directly): any other exception becomes one FCC001 at the start of the file naming the exception type. The hello analyzer returns nothing on any non-fatal exception (superseded by ADR-013: it is removed).
 - The editor-equals-CLI test feeds both entry points one shared FCS parse and check of the fixture as a script; the real CLI's context building is covered by the integration test.
 - The limit is the constant 15 until configuration arrives in M3 (superseded: configurable since M3, default 6 since ADR-011).
-- The FCC000 hello analyzer stays registered for now: removing it means deleting its tests, which needs the owner's approval (recorded in PROGRESS.md for before release).
+- The FCC000 hello analyzer stays registered for now: removing it means deleting its tests, which needs the owner's approval (recorded in PROGRESS.md for before release). (Superseded by ADR-013: it is removed.)
 Deviation from plan: no.
 
 ## ADR-008 — Scoring interpretations, unit details and stack safety (2026-12-18)
