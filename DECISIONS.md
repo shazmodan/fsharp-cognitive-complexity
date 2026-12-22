@@ -5,7 +5,7 @@ Context: the package was only tagged, and the shared workflow (§6.3) says that 
 Decision:
 - `.github/workflows/publish.yml` runs on `v*` tags: tests on Windows and Linux, the package, the push to nuget.org, a GitHub release. It follows the workflows of fsharp-ballast and DependencyChecker.
 - Trusted Publishing instead of an API key. Only the publish job can request the token, and it runs no repository code. The environment `nuget` needs the approval of the owner and accepts only `v*` tags; a tag ruleset lets only administrators create, change or delete such tags.
-- The version comes from the tag (MinVer), so there is no version in a project file to compare with. The build job compares the name of the package with the tag, before the owner is asked to approve.
+- The version comes from the tag (MinVer), so there is no version in a project file to compare with. The build job compares the name of the package with the tag, before the owner is asked to approve; the publish job compares again, on the artifact with the ID that the build job reported, because repository code ran in the build job. It pushes that one file, and a version that exists already fails the run.
 - Agents still publish nothing: they push no `v*` tag unless the owner asks for that release, and never approve a run.
 - The first release is `v0.1.1`: the commit of `v0.1.0` has no workflow, and a public tag is not moved.
 - The README describes the local package source until the first version is on nuget.org.
