@@ -2,7 +2,7 @@
 
 ## Current
 Milestone: none open. Plan 02 is done
-Status: `v0.1.0` is tagged (2026-12-21); not published on nuget.org
+Status: `v0.1.0` is tagged (2026-12-21); not published on nuget.org. `publish.yml` publishes from `v0.1.1` on (ADR-014)
 
 ## Milestones
 - [x] M0 — Scaffolding and SDK spike (merged; reviewer approved in round 2, security approved in round 1)
@@ -33,6 +33,8 @@ Status: `v0.1.0` is tagged (2026-12-21); not published on nuget.org
 - [x] M6 — Gate runner integration (in agent-gates: step `fsharp-analyzers`, merged there 2026-12-21)
 
 ## Follow-ups (non-blocking review findings, ideas)
+- OWNER, for the first release: add the Trusted Publishing policy on nuget.org (README, "Publishing", step 1; steps 2 and 3, the environment `nuget` with its reviewer and the tag ruleset, were done on 2026-12-22: check that they still hold), then tag `v0.1.1` and approve the run.
+- After the first release: the README's "Install" describes nuget.org instead of a local folder, with version 0.1.1 and a row in the compatibility table; agent-gates `docs/gate.md` names 0.1.1, and its tests can use the real package (ADR-023 there).
 - FCC001 default lowered from 15 to 6 by the plan's calibration rule (ADR-011). Much stricter than other tools; the owner kept it on 2026-12-21.
 - For agent-gates plan 05 / M6: a PR can loosen its own gate by editing `fcc.json`; the gate runner should read configuration from the base branch or flag `fcc.json` changes (security M3, ADR-010).
 - Security M3 (accepted, optional): resolve the real path of fcc.json instead of checking links per directory.

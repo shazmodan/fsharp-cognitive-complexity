@@ -124,6 +124,41 @@ FsCheck, Argu; 9 208 units at pinned commits). See [docs/calibration.md](docs/ca
 The analyzer must be loaded by a CLI or editor built on the same SDK version: the `fsharp-analyzers`
 tool above, or an Ionide (FsAutoComplete) release built on FSharp.Analyzers.SDK 0.43.1.
 
+## Publishing
+
+Releases go to nuget.org from GitHub Actions ([publish.yml](.github/workflows/publish.yml)) with
+[Trusted Publishing](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing): no API key is
+stored. The publish job gets a short-lived GitHub OIDC token and exchanges it for a nuget.org key
+that is valid for one hour. It runs no repository code: the package is built and tested in earlier
+jobs and handed over as an artifact.
+
+One-time setup:
+
+1. On nuget.org, open your user menu, then **Trusted Publishing**, and add a policy: repository owner
+   `shazmodan`, repository `fsharp-cognitive-complexity`, workflow file `publish.yml` (the file name
+   only), environment `nuget`.
+2. In the GitHub repository, under **Settings → Environments**, create the environment `nuget`: allow
+   only tags matching `v*`, add a required reviewer, do not let administrators bypass the rules, and
+   add a secret `NUGET_USER` with the nuget.org profile name (not the email address).
+3. Under **Settings → Rules → Rulesets**, add a tag ruleset for `v*` that restricts creation, update
+   and deletion to the owner.
+
+The approval matters because nuget.org trusts whatever `publish.yml` the tagged commit contains.
+Anyone who can push a tag could tag a commit with an edited workflow that skips the checks. Before
+approving a run, check that the tag points at the commit on `main` that you meant to release.
+
+To release, tag a commit on `main` whose CI is green, push the tag, and approve the run. The version
+comes from the tag:
+
+```
+git tag -a v0.1.1 -m "fsharp-cognitive-complexity 0.1.1"
+git push origin v0.1.1
+```
+
+After the package is pushed, the workflow creates a GitHub release with the package attached. A
+version on nuget.org can be unlisted but never replaced, so every release needs a new version.
+`v0.1.0` was tagged before the workflow existed and is not on nuget.org.
+
 ## Development
 
 See [CLAUDE.md](CLAUDE.md) for build and test commands, [docs/plan.md](docs/plan.md) for the plan

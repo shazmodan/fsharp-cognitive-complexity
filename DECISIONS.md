@@ -1,5 +1,16 @@
 # Decisions
 
+## ADR-014 — Releases are published by a workflow that the owner approves (2026-12-22)
+Context: the package was only tagged, and the shared workflow (§6.3) says that tags trigger nothing beyond CI and that publishing stays manual. The owner asked for a pipeline on 2026-12-22.
+Decision:
+- `.github/workflows/publish.yml` runs on `v*` tags: tests on Windows and Linux, the package, the push to nuget.org, a GitHub release. It follows the workflows of fsharp-ballast and DependencyChecker.
+- Trusted Publishing instead of an API key. Only the publish job can request the token, and it runs no repository code. The environment `nuget` needs the approval of the owner and accepts only `v*` tags; a tag ruleset lets only administrators create, change or delete such tags.
+- The version comes from the tag (MinVer), so there is no version in a project file to compare with. The build job compares the name of the package with the tag, before the owner is asked to approve; the publish job compares again, on the artifact with the ID that the build job reported, because repository code ran in the build job. It also compares the ID and version in the `.nuspec`, which are what nuget.org goes by. It pushes that one file, and a version that exists already fails the run.
+- Agents still publish nothing: they push no `v*` tag unless the owner asks for that release, and never approve a run.
+- The first release is `v0.1.1`: the commit of `v0.1.0` has no workflow, and a public tag is not moved.
+- The README describes the local package source until the first version is on nuget.org.
+Deviation from plan: yes (00 §6.3: a tag starts a release here; the rest of the shared file holds).
+
 ## ADR-013 — The hello analyzer FCC000 is removed (2026-12-21)
 Context: the package still had the M0 scaffolding analyzer, which flags every binding named `todo` (ADR-009, ADR-012, and ADR-006, which commit ae0dc43 took out of this file; see the git history). The owner approved the removal, with its tests, on 2026-12-21.
 Decision:
