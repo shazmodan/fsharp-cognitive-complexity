@@ -17,18 +17,11 @@ an `fcc.json` that was rejected.
 
 ## Install
 
-The package is not on NuGet.org yet. Build it and use the folder as a package source:
-
-```bash
-dotnet pack src/FSharp.CognitiveComplexity.Analyzers -c Release -o artifacts/packages
-```
-
-`dotnet pack` prints the version: `0.1.0` from the `v0.1.0` tag on, a `0.0.0-alpha` pre-release
-before it. Use that version below. In the project to analyze, add the folder to `nuget.config` and
-reference the package as a development dependency:
+The package is on [nuget.org](https://www.nuget.org/packages/FSharp.CognitiveComplexity.Analyzers).
+Reference it in the project to analyze as a development dependency:
 
 ```xml
-<PackageReference Include="FSharp.CognitiveComplexity.Analyzers" Version="0.1.0" PrivateAssets="all" />
+<PackageReference Include="FSharp.CognitiveComplexity.Analyzers" Version="0.1.1" PrivateAssets="all" />
 ```
 
 ### Command line
@@ -39,7 +32,7 @@ Install the CLI in a tool manifest, restore, and point it at the package's analy
 dotnet new tool-manifest
 dotnet tool install fsharp-analyzers --version 0.43.1
 dotnet restore
-dotnet fsharp-analyzers --project src/MyLib/MyLib.fsproj --analyzers-path ~/.nuget/packages/fsharp.cognitivecomplexity.analyzers/0.1.0/analyzers/dotnet/fs --report fcc.sarif --treat-as-error FCC001
+dotnet fsharp-analyzers --project src/MyLib/MyLib.fsproj --analyzers-path ~/.nuget/packages/fsharp.cognitivecomplexity.analyzers/0.1.1/analyzers/dotnet/fs --report fcc.sarif --treat-as-error FCC001
 ```
 
 `--report` writes SARIF for code scanning; `--treat-as-error`, `--treat-as-warning` and
@@ -54,7 +47,7 @@ Turn analyzers on and add the package's analyzer folder, as an absolute path, in
 {
   // The analyzer folder of the restored package (your NuGet package cache).
   "FSharp.enableAnalyzers": true,
-  "FSharp.analyzersPath": [ "/home/me/.nuget/packages/fsharp.cognitivecomplexity.analyzers/0.1.0/analyzers/dotnet/fs" ]
+  "FSharp.analyzersPath": [ "/home/me/.nuget/packages/fsharp.cognitivecomplexity.analyzers/0.1.1/analyzers/dotnet/fs" ]
 }
 ```
 
@@ -119,7 +112,7 @@ FsCheck, Argu; 9 208 units at pinned commits). See [docs/calibration.md](docs/ca
 
 | fsharp-cognitive-complexity | FSharp.Analyzers.SDK | `fsharp-analyzers` CLI | FSharp.Compiler.Service | .NET |
 |---|---|---|---|---|
-| 0.1.0 | 0.43.1 | 0.43.1 | 43.13.404 | 10 |
+| 0.1.1 | 0.43.1 | 0.43.1 | 43.13.404 | 10 |
 
 The analyzer must be loaded by a CLI or editor built on the same SDK version: the `fsharp-analyzers`
 tool above, or an Ionide (FsAutoComplete) release built on FSharp.Analyzers.SDK 0.43.1.
@@ -151,8 +144,8 @@ To release, tag a commit on `main` whose CI is green, push the tag, and approve 
 comes from the tag:
 
 ```
-git tag -a v0.1.1 -m "fsharp-cognitive-complexity 0.1.1"
-git push origin v0.1.1
+git tag -a v0.1.2 -m "fsharp-cognitive-complexity 0.1.2"
+git push origin v0.1.2
 ```
 
 After the package is pushed, the workflow creates a GitHub release with the package attached. A
