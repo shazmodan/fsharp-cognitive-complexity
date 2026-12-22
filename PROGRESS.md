@@ -33,7 +33,7 @@ Status: 0.1.1 is on nuget.org (2026-12-22), published by `publish.yml` (ADR-014)
 - [x] M6 — Gate runner integration (in agent-gates: step `fsharp-analyzers`, merged there 2026-12-21)
 
 ## Follow-ups (non-blocking review findings, ideas)
-- agent-gates: `docs/gate.md` names 0.1.0 of this package, which is not on nuget.org; it should be 0.1.1. Its tests can use the real package now (ADR-023 there).
+- agent-gates: its tests can use the real package now (ADR-023 there).
 - FCC001 default lowered from 15 to 6 by the plan's calibration rule (ADR-011). Much stricter than other tools; the owner kept it on 2026-12-21.
 - For agent-gates plan 05 / M6: a PR can loosen its own gate by editing `fcc.json`; the gate runner should read configuration from the base branch or flag `fcc.json` changes (security M3, ADR-010).
 - Security M3 (accepted, optional): resolve the real path of fcc.json instead of checking links per directory.
