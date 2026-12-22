@@ -127,7 +127,7 @@ jobs:
           $zip = [IO.Compression.ZipFile]::OpenRead((Join-Path $PWD.Path "artifacts/$package.$version.nupkg"))
           try {
             $specs = @($zip.Entries | Where-Object { $_.FullName.EndsWith('.nuspec', [StringComparison]::OrdinalIgnoreCase) })
-            if ($specs.Count -ne 1 -or $specs[0].FullName -cne "$package.nuspec") { Fail "Expected only $package.nuspec in the package" }
+            if ($specs.Count -ne 1 -or -not [string]::Equals($specs[0].FullName, "$package.nuspec", [StringComparison]::Ordinal)) { Fail "Expected only $package.nuspec in the package" }
             $stream = $specs[0].Open()
             $settings = [Xml.XmlReaderSettings]::new()
             $settings.DtdProcessing = [Xml.DtdProcessing]::Prohibit
@@ -135,9 +135,10 @@ jobs:
           } finally { $zip.Dispose() }
           $metadata = @($spec.Root.Elements() | Where-Object { $_.Name.LocalName -eq 'metadata' })
           if ($metadata.Count -ne 1) { Fail 'Expected one metadata element in the .nuspec' }
+          # Ordinal: -cne can take a text with an invisible character for the same.
           foreach ($field in @(@('id', $package), @('version', $version))) {
             $found = @($metadata[0].Elements() | Where-Object { $_.Name.LocalName -eq $field[0] })
-            if ($found.Count -ne 1 -or $found[0].Value -cne $field[1]) { Fail "The $($field[0]) in the package is not $($field[1])" }
+            if ($found.Count -ne 1 -or -not [string]::Equals($found[0].Value, $field[1], [StringComparison]::Ordinal)) { Fail "The $($field[0]) in the package is not $($field[1])" }
           }
           Write-Output "The package is $package $version"
 
