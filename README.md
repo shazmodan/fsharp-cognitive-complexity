@@ -1,5 +1,9 @@
 # fsharp-cognitive-complexity
 
+[![NuGet](https://img.shields.io/nuget/v/FSharp.CognitiveComplexity.Analyzers)](https://www.nuget.org/packages/FSharp.CognitiveComplexity.Analyzers)
+[![CI](https://github.com/shazmodan/fsharp-cognitive-complexity/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/shazmodan/fsharp-cognitive-complexity/actions/workflows/ci.yml)
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-support-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/shazmodan)
+
 F# analyzers ([FSharp.Analyzers.SDK](https://github.com/ionide/FSharp.Analyzers.SDK)) that measure
 readability the way F# is written: cognitive complexity, match nesting depth, parameter count and
 function length. They run in the editor (Ionide) and on the command line (`fsharp-analyzers`,
