@@ -113,23 +113,33 @@ jobs:
             exit 1
           fi
 
-      # nuget.org takes the ID and the version from the .nuspec in the package, not from the file name.
+      # nuget.org takes the ID and the version from the .nuspec in the package, not from the file name. This reads
+      # the package with the ZIP and XML readers of .NET, as NuGet does: another reader could see another .nuspec
+      # in a file made for that.
       - name: Check the ID and version in the package
-        shell: python
+        shell: pwsh
         run: |
-          import os, sys, zipfile
-          import xml.etree.ElementTree as ET
-          package = "FSharp.CognitiveComplexity.Analyzers"
-          version = os.environ["GITHUB_REF_NAME"].removeprefix("v")
-          with zipfile.ZipFile(f"artifacts/{package}.{version}.nupkg") as z:
-              specs = [n for n in z.namelist() if n.lower().endswith(".nuspec")]
-              if specs != [f"{package}.nuspec"]:
-                  sys.exit(f"::error::Expected only {package}.nuspec, found: {specs}")
-              root = ET.fromstring(z.read(specs[0]))
-          for name, expected in [("id", package), ("version", version)]:
-              actual = [e.text for e in root.findall(f"{{*}}metadata/{{*}}{name}")]
-              if actual != [expected]:
-                  sys.exit(f"::error::Expected {name} {expected} in the package, found: {actual}")
+          $ErrorActionPreference = 'Stop'
+          Add-Type -AssemblyName System.IO.Compression.FileSystem, System.Xml.Linq
+          function Fail($message) { Write-Output "::error::$message"; exit 1 }
+          $package = 'FSharp.CognitiveComplexity.Analyzers'
+          $version = $env:GITHUB_REF_NAME.Substring(1)
+          $zip = [IO.Compression.ZipFile]::OpenRead((Join-Path $PWD.Path "artifacts/$package.$version.nupkg"))
+          try {
+            $specs = @($zip.Entries | Where-Object { $_.FullName.EndsWith('.nuspec', [StringComparison]::OrdinalIgnoreCase) })
+            if ($specs.Count -ne 1 -or $specs[0].FullName -cne "$package.nuspec") { Fail "Expected only $package.nuspec in the package" }
+            $stream = $specs[0].Open()
+            $settings = [Xml.XmlReaderSettings]::new()
+            $settings.DtdProcessing = [Xml.DtdProcessing]::Prohibit
+            $spec = [Xml.Linq.XDocument]::Load([Xml.XmlReader]::Create($stream, $settings))
+          } finally { $zip.Dispose() }
+          $metadata = @($spec.Root.Elements() | Where-Object { $_.Name.LocalName -eq 'metadata' })
+          if ($metadata.Count -ne 1) { Fail 'Expected one metadata element in the .nuspec' }
+          foreach ($field in @(@('id', $package), @('version', $version))) {
+            $found = @($metadata[0].Elements() | Where-Object { $_.Name.LocalName -eq $field[0] })
+            if ($found.Count -ne 1 -or $found[0].Value -cne $field[1]) { Fail "The $($field[0]) in the package is not $($field[1])" }
+          }
+          Write-Output "The package is $package $version"
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
