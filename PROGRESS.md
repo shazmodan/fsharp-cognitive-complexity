@@ -2,8 +2,7 @@
 
 ## Current
 Milestone: none open. Plan 02 is done
-Prepared: 0.2.0 with FCC100, the analyzed files (ADR-016). The owner decides about the release; after it, change the version in README.md (install, CLI, Ionide, compatibility)
-Status: 0.1.1 is on nuget.org (2026-12-22), published by `publish.yml` (ADR-014)
+Status: 0.2.0 with FCC100 (ADR-016) is on nuget.org (2026-12-26), published by `publish.yml` (ADR-014)
 
 ## Milestones
 - [x] M0 — Scaffolding and SDK spike (merged; reviewer approved in round 2, security approved in round 1)
