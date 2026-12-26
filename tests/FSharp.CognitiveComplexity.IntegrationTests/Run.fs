@@ -32,6 +32,9 @@ let runWith (env: (string * string) list) (workDir: string) (fileName: string) (
     psi.RedirectStandardError <- true
     psi.Environment["DOTNET_CLI_TELEMETRY_OPTOUT"] <- "1"
 
+    // Only a test turns this on, not the shell that runs the tests.
+    psi.Environment.Remove "FCC_REPORT_FILES" |> ignore
+
     for k, v in env do
         psi.Environment[k] <- v
 

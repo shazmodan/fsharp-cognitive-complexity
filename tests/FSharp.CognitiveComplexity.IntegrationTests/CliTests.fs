@@ -274,6 +274,100 @@ let tests =
                 finally
                     cleanup temp
 
+            testCase "with FCC_REPORT_FILES=1 the SARIF file names each file that was analyzed, and no other"
+            <| fun () ->
+                let root = repoRoot.Value
+                // The path of the temporary directory can have a link or a short name in it.
+                let temp = tempDir "fcc-files"
+
+                try
+                    let _, analyzers = packedAnalyzer.Value
+
+                    let write (name: string) (text: string) =
+                        File.WriteAllText(Path.Combine(temp, name), text)
+
+                    write "Directory.Build.props" "<Project />"
+                    write "Directory.Build.targets" "<Project />"
+                    write "Directory.Packages.props" "<Project />"
+                    write "Åł(1)◙.fs" "module Names\nlet a = 1\n"
+                    write "Hidden.fs" "module Hidden\nlet b = 1\n"
+                    write "Quiet.fs" "// fsharpanalyzer: ignore-file FCC100\nmodule Quiet\nlet c = 1\n"
+                    Directory.CreateDirectory(Path.Combine(temp, "shared")) |> ignore
+                    write "shared/Dots.fs" "module Dots\nlet e = 1\n"
+                    write "Lines.fs" "module Lines\n# 1 \"Hidden.fs\"\nlet d = 1\n"
+
+                    write
+                        "Files.fsproj"
+                        """<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Åł(1)◙.fs" />
+    <Compile Include="Hidden.fs" Condition="'$(DesignTimeBuild)' != 'true'" />
+    <Compile Include="Quiet.fs" />
+    <Compile Include="Lines.fs" />
+    <Compile Include="shared\..\shared/Dots.fs" />
+  </ItemGroup>
+</Project>
+"""
+
+                    let fixture = Path.Combine(temp, "Files.fsproj")
+                    let code, out, err = run root "dotnet" [ "restore"; fixture ]
+                    Expect.equal code 0 $"restore: {out} {err}"
+
+                    let analyze (env: (string * string) list) =
+                        let sarif = Path.Combine(temp, "files.sarif")
+
+                        let code, out, err =
+                            runWith
+                                env
+                                root
+                                "dotnet"
+                                [
+                                    "fsharp-analyzers"
+                                    "--project"
+                                    fixture
+                                    "--analyzers-path"
+                                    analyzers
+                                    "--report"
+                                    sarif
+                                ]
+
+                        Expect.equal code 0 $"fsharp-analyzers exit {code}: {out} {err}"
+                        use doc = JsonDocument.Parse(File.ReadAllText sarif)
+
+                        [
+                            for run in doc.RootElement.GetProperty("runs").EnumerateArray() do
+                                for r in run.GetProperty("results").EnumerateArray() ->
+                                    r.GetProperty("ruleId").GetString(),
+                                    r.GetProperty("message").GetProperty("text").GetString()
+                        ]
+
+                    Expect.isEmpty (analyze []) "nothing without being asked"
+                    let found = analyze [ "FCC_REPORT_FILES", "1" ]
+                    Expect.all found (fun (rule, _) -> rule = "FCC100") $"%A{found}"
+
+                    let made, others =
+                        found
+                        |> List.map (fun (_, message) -> message.Substring "Analyzed file: ".Length)
+                        |> List.sort
+                        |> List.partition (fun path ->
+                            path.StartsWith(Path.Combine(temp, "obj") + string Path.DirectorySeparatorChar))
+
+                    // The SDK drops the message of a file that asks for it, so such a file counts as not analyzed.
+                    Expect.equal
+                        others
+                        (List.sort
+                            [
+                                Path.Combine(temp, "Åł(1)◙.fs")
+                                Path.Combine(temp, "Lines.fs")
+                                Path.Combine(temp, "shared", "Dots.fs")
+                            ])
+                        "full paths, and nothing else"
+
+                    Expect.exists made (fun path -> path.EndsWith "Files.AssemblyInfo.fs") "also what the build made"
+                finally
+                    cleanup temp
+
             testCase "every flag in the README's commands and in the docs' inline code exists"
             <| fun () ->
                 let root = repoRoot.Value

@@ -41,3 +41,23 @@ jobs:
           name: packages-${{ matrix.os }}
           path: artifacts/packages
           if-no-files-found: error
+
+  # The gate runs code of the change: never use pull_request_target here.
+  gate:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+      BASE_REF: ${{ github.base_ref }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the merge-base is needed
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.4xx
+      - run: dotnet tool restore
+      - run: dotnet gate --full --since "origin/$BASE_REF"

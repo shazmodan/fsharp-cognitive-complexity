@@ -2,6 +2,7 @@
 
 ## Current
 Milestone: none open. Plan 02 is done
+Prepared: 0.2.0 with FCC100, the analyzed files (ADR-016). The owner decides about the release; after it, change the version in README.md (install, CLI, Ionide, compatibility)
 Status: 0.1.1 is on nuget.org (2026-12-22), published by `publish.yml` (ADR-014)
 
 ## Milestones

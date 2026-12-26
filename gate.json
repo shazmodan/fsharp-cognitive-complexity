@@ -1,0 +1,60 @@
+{
+  "$schema": "https://raw.githubusercontent.com/shazmodan/agent-gates/main/schemas/gate.schema.json",
+  "solution": "fsharp-cognitive-complexity.sln",
+  "steps": [
+    {
+      "id": "build",
+      "builtin": "build",
+      "modes": [
+        "fast",
+        "full"
+      ]
+    },
+    {
+      "id": "format",
+      "builtin": "format",
+      "modes": [
+        "fast",
+        "full"
+      ]
+    },
+    {
+      "id": "change-guard",
+      "builtin": "change-guard",
+      "modes": [
+        "fast",
+        "full"
+      ]
+    },
+    {
+      "id": "test",
+      "builtin": "test",
+      "modes": [
+        "full"
+      ],
+      "dependsOn": [
+        "build"
+      ]
+    },
+    {
+      "id": "diff-coverage",
+      "builtin": "diff-coverage",
+      "modes": [
+        "full"
+      ],
+      "dependsOn": [
+        "test"
+      ]
+    },
+    {
+      "id": "nuget-audit",
+      "builtin": "nuget-audit",
+      "modes": [
+        "full"
+      ],
+      "dependsOn": [
+        "build"
+      ]
+    }
+  ]
+}
