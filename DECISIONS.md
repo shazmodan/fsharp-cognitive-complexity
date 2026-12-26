@@ -1,5 +1,11 @@
 # Decisions
 
+## ADR-015 — The agent gates check every change (2026-12-26)
+Context: every .NET repository of the owner uses `dotnet gate` (AgentGates). This one had none.
+Decision: `gate.json` with the steps build, format, change-guard, test, diff-coverage and nuget-audit, and a CI job for pull requests. `coverlet.collector` is added to the test projects for the coverage.
+There is no step `fsharp-analyzers`: its analyzers are the package of this repository, and NuGet does not let a project refer to a package with its own name (NU1108). The complexity limits are therefore not checked here.
+Deviation from plan: no.
+
 ## ADR-014 — Releases are published by a workflow that the owner approves (2026-12-22)
 Context: the package was only tagged, and the shared workflow (§6.3) says that tags trigger nothing beyond CI and that publishing stays manual. The owner asked for a pipeline on 2026-12-22.
 Decision:
