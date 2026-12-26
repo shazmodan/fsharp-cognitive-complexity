@@ -16,6 +16,9 @@ with SARIF output for CI).
 | FCC003 | Parameter count | 5 | [FCC003](docs/rules/FCC003.md) |
 | FCC004 | Function length (lines with code) | 40 | [FCC004](docs/rules/FCC004.md) |
 
+With the environment variable `FCC_REPORT_FILES=1`, the CLI also reports each analyzed file as an info,
+[FCC100](docs/rules/FCC100.md) (since 0.2.0), for tools that check that no file was missed.
+
 A unit is reported when it is **above** the limit. All rules are warnings; `FCC099` (info) reports
 an `fcc.json` that was rejected.
 
