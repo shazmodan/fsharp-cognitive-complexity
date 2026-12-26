@@ -147,3 +147,31 @@ let fccCli: Analyzer<CliContext> =
 [<EditorAnalyzer("FccAnalyzers", Description, RulesHelpUri)>]
 let fccEditor: Analyzer<EditorContext> =
     fun ctx -> async { return run ctx.FileName ctx.SourceText ctx.ParseFileResults.ParseTree }
+
+/// The info diagnostic that names an analyzed file. A path that the results cannot hold as it is gets none, so that
+/// it is not taken for another file.
+let fileMessages (asked: bool) (fileName: string) : Message list =
+    if asked && Files.isExact fileName then
+        [
+            {
+                Type = "Analyzed file"
+                Message = Messages.analyzedFile fileName
+                Code = "FCC100"
+                Severity = Severity.Info
+                Range = Range.mkFirstLineOfFile fileName
+                Fixes = []
+            }
+        ]
+    else
+        []
+
+/// CLI entry point for the names of the analyzed files. Editors have none: nobody asks for them there.
+[<CliAnalyzer("FccFiles", "Names each analyzed file when FCC_REPORT_FILES is 1 (FCC100)", RulesHelpUri)>]
+let filesCli: Analyzer<CliContext> =
+    fun ctx ->
+        async {
+            let asked =
+                System.Environment.GetEnvironmentVariable Files.Variable |> Files.isAskedFor
+
+            return fileMessages asked ctx.FileName
+        }

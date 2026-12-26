@@ -1,5 +1,15 @@
 # Decisions
 
+## ADR-016 — The analyzed files can be in the results (2026-12-26)
+Context: the gate runner has to know which files the analyzers saw: a `Compile` item can have a condition that is true for the build and false for the CLI. The CLI names its files only in its text output. A file name or a project can put lines of its own there, and on Windows the output has other characters than the names, so it cannot be trusted.
+Decision:
+- A CLI analyzer of its own, `FccFiles`, gives one Info `FCC100` for each file, with the full path from the context, unchanged. The SARIF file is JSON, so a path cannot look like a result of its own.
+- It is off unless the environment variable `FCC_REPORT_FILES` is `1`. An info for each file would be noise for everybody else, and in `fcc.json` a change could turn it off or on.
+- A path with U+FFFD or an unpaired surrogate gets no result: JSON cannot tell it from another path. A comment of the SDK that ignores FCC100 also removes it. In both cases a file is missing that was analyzed, never the other way around.
+- The message is a contract with the gate runner, like those of plan §8.
+Consequences: the next release is 0.2.0, because this is a new feature.
+Deviation from plan: yes (a rule that the plan does not have).
+
 ## ADR-015 — The agent gates check every change (2026-12-26)
 Context: every .NET repository of the owner uses `dotnet gate` (AgentGates). This one had none.
 Decision: `gate.json` with the steps build, format, change-guard, test, diff-coverage and nuget-audit, and a CI job for pull requests. `coverlet.collector` is added to the test projects for the coverage.

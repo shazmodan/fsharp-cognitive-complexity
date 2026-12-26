@@ -102,3 +102,7 @@ let configInvalid (path: string) (reason: string) =
         if d.Length > 0 then d else "?"
 
     $"Invalid {Config.FileName} ({shown path}): {shown reason}; using default settings"
+
+/// Info for an analyzed file, with its full path as the host gave it. It is not cleaned like a name in the other
+/// messages: a tool compares it with the files on the disk.
+let analyzedFile (path: string) = $"Analyzed file: {path}"
