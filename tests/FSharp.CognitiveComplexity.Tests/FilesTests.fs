@@ -33,8 +33,8 @@ let tests =
             <| fun () ->
                 let withAttribute (attribute: System.Type) =
                     typeof<Config.Config>.Assembly.GetTypes()
-                    |> Seq.collect _.GetProperties()
-                    |> Seq.filter (fun property -> property.IsDefined(attribute, true))
+                    |> Seq.collect _.GetMembers()
+                    |> Seq.filter (fun entry -> entry.IsDefined(attribute, true))
                     |> Seq.map _.Name
                     |> Seq.sort
                     |> List.ofSeq
