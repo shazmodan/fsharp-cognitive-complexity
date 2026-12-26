@@ -29,6 +29,26 @@ let tests =
             testCase "nothing without being asked"
             <| fun () -> Expect.isEmpty (Analyzers.fileMessages false "/r/A.fs") "none"
 
+            testCase "editors have no entry point for it"
+            <| fun () ->
+                let withAttribute (attribute: System.Type) =
+                    typeof<Config.Config>.Assembly.GetTypes()
+                    |> Seq.collect _.GetProperties()
+                    |> Seq.filter (fun property -> property.IsDefined(attribute, true))
+                    |> Seq.map _.Name
+                    |> Seq.sort
+                    |> List.ofSeq
+
+                Expect.equal
+                    (withAttribute typeof<FSharp.Analyzers.SDK.EditorAnalyzerAttribute>)
+                    [ "fccEditor" ]
+                    "editor"
+
+                Expect.equal
+                    (withAttribute typeof<FSharp.Analyzers.SDK.CliAnalyzerAttribute>)
+                    [ "fccCli"; "filesCli" ]
+                    "command line"
+
             testCase "a path that JSON cannot hold is not reported, because it would look like another one"
             <| fun () ->
                 for path in

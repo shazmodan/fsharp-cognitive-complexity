@@ -343,15 +343,20 @@ let tests =
                     let found = analyze [ "FCC_REPORT_FILES", "1" ]
                     Expect.all found (fun (rule, _) -> rule = "FCC100") $"%A{found}"
 
-                    let names =
+                    let made, others =
                         found
                         |> List.map (fun (_, message) -> message.Substring "Analyzed file: ".Length)
-                        |> List.filter (fun path -> Path.GetDirectoryName path = temp)
-                        |> List.map Path.GetFileName
                         |> List.sort
+                        |> List.partition (fun path ->
+                            path.StartsWith(Path.Combine(temp, "obj") + string Path.DirectorySeparatorChar))
 
                     // The SDK drops the message of a file that asks for it, so such a file counts as not analyzed.
-                    Expect.equal names (List.sort [ "Åł(1)◙.fs"; "Lines.fs" ]) $"%A{found}"
+                    Expect.equal
+                        others
+                        (List.sort [ Path.Combine(temp, "Åł(1)◙.fs"); Path.Combine(temp, "Lines.fs") ])
+                        "full paths, and nothing else"
+
+                    Expect.exists made (fun path -> path.EndsWith "Files.AssemblyInfo.fs") "also what the build made"
                 finally
                     cleanup temp
 
