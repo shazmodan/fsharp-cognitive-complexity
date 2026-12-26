@@ -292,6 +292,8 @@ let tests =
                     write "Åł(1)◙.fs" "module Names\nlet a = 1\n"
                     write "Hidden.fs" "module Hidden\nlet b = 1\n"
                     write "Quiet.fs" "// fsharpanalyzer: ignore-file FCC100\nmodule Quiet\nlet c = 1\n"
+                    Directory.CreateDirectory(Path.Combine(temp, "shared")) |> ignore
+                    write "shared/Dots.fs" "module Dots\nlet e = 1\n"
                     write "Lines.fs" "module Lines\n# 1 \"Hidden.fs\"\nlet d = 1\n"
 
                     write
@@ -303,6 +305,7 @@ let tests =
     <Compile Include="Hidden.fs" Condition="'$(DesignTimeBuild)' != 'true'" />
     <Compile Include="Quiet.fs" />
     <Compile Include="Lines.fs" />
+    <Compile Include="shared\..\shared/Dots.fs" />
   </ItemGroup>
 </Project>
 """
@@ -353,7 +356,12 @@ let tests =
                     // The SDK drops the message of a file that asks for it, so such a file counts as not analyzed.
                     Expect.equal
                         others
-                        (List.sort [ Path.Combine(temp, "Åł(1)◙.fs"); Path.Combine(temp, "Lines.fs") ])
+                        (List.sort
+                            [
+                                Path.Combine(temp, "Åł(1)◙.fs")
+                                Path.Combine(temp, "Lines.fs")
+                                Path.Combine(temp, "shared", "Dots.fs")
+                            ])
                         "full paths, and nothing else"
 
                     Expect.exists made (fun path -> path.EndsWith "Files.AssemblyInfo.fs") "also what the build made"
