@@ -28,7 +28,7 @@ The package is on [nuget.org](https://www.nuget.org/packages/FSharp.CognitiveCom
 Reference it in the project to analyze as a development dependency:
 
 ```xml
-<PackageReference Include="FSharp.CognitiveComplexity.Analyzers" Version="0.1.1" PrivateAssets="all" />
+<PackageReference Include="FSharp.CognitiveComplexity.Analyzers" Version="0.2.0" PrivateAssets="all" />
 ```
 
 ### Command line
@@ -39,7 +39,7 @@ Install the CLI in a tool manifest, restore, and point it at the package's analy
 dotnet new tool-manifest
 dotnet tool install fsharp-analyzers --version 0.43.1
 dotnet restore
-dotnet fsharp-analyzers --project src/MyLib/MyLib.fsproj --analyzers-path ~/.nuget/packages/fsharp.cognitivecomplexity.analyzers/0.1.1/analyzers/dotnet/fs --report fcc.sarif --treat-as-error FCC001
+dotnet fsharp-analyzers --project src/MyLib/MyLib.fsproj --analyzers-path ~/.nuget/packages/fsharp.cognitivecomplexity.analyzers/0.2.0/analyzers/dotnet/fs --report fcc.sarif --treat-as-error FCC001
 ```
 
 `--report` writes SARIF for code scanning; `--treat-as-error`, `--treat-as-warning` and
@@ -54,7 +54,7 @@ Turn analyzers on and add the package's analyzer folder, as an absolute path, in
 {
   // The analyzer folder of the restored package (your NuGet package cache).
   "FSharp.enableAnalyzers": true,
-  "FSharp.analyzersPath": [ "/home/me/.nuget/packages/fsharp.cognitivecomplexity.analyzers/0.1.1/analyzers/dotnet/fs" ]
+  "FSharp.analyzersPath": [ "/home/me/.nuget/packages/fsharp.cognitivecomplexity.analyzers/0.2.0/analyzers/dotnet/fs" ]
 }
 ```
 
@@ -119,6 +119,7 @@ FsCheck, Argu; 9 208 units at pinned commits). See [docs/calibration.md](docs/ca
 
 | fsharp-cognitive-complexity | FSharp.Analyzers.SDK | `fsharp-analyzers` CLI | FSharp.Compiler.Service | .NET |
 |---|---|---|---|---|
+| 0.2.0 | 0.43.1 | 0.43.1 | 43.13.404 | 10 |
 | 0.1.1 | 0.43.1 | 0.43.1 | 43.13.404 | 10 |
 
 The analyzer must be loaded by a CLI or editor built on the same SDK version: the `fsharp-analyzers`
